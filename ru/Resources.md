@@ -1,6 +1,6 @@
 # Ресурсы плагина
 
-[English](Resources)
+[English](../en/Resources)
 
 Описание всех файлов в [`src/main/resources/`](https://github.com/velitask/plugin-example/tree/main/src/main/resources): что лежит, зачем нужно, как добавить новое. Эти ресурсы упаковываются в плагин-jar и доступны runtime через `ClassLoader.getResourceAsStream(...)` (плоские пути от корня jar).
 
@@ -23,10 +23,10 @@ src/main/resources/
 
 ## sql/setup/ — БД плагина
 
-Плагин владеет собственной SQLite-БД (см. `getDbVersion() = 1` в [Plagin](Code/Plagin_ru)). При первой установке плагина в проект SDK выполняет [`create.sql`](https://github.com/velitask/plugin-example/blob/main/src/main/resources/sql/setup/create.sql); при последующих bump версии — `upgrade-N.sql` (от текущей до новой).
+Плагин владеет собственной SQLite-БД (см. `getDbVersion() = 1` в [Plagin](Plagin)). При первой установке плагина в проект SDK выполняет [`create.sql`](https://github.com/velitask/plugin-example/blob/main/src/main/resources/sql/setup/create.sql); при последующих bump версии — `upgrade-N.sql` (от текущей до новой).
 
 **Текущая схема (v1) — smoke-test PluginDatabase API:**
-- **`import_log`** — единственная таблица. Поля: `source_id` (PK), `source_path`, `processed_at`. Заполняется в [`Plagin.onSourceImported`](Code/Plagin_ru) — пишет «source X обработан в момент Y» при импорте каждого source. Бизнес-логики на этих данных нет, цель — продемонстрировать как в плагине поднять свою БД и работать с ней.
+- **`import_log`** — единственная таблица. Поля: `source_id` (PK), `source_path`, `processed_at`. Заполняется в [`Plagin.onSourceImported`](Plagin) — пишет «source X обработан в момент Y» при импорте каждого source. Бизнес-логики на этих данных нет, цель — продемонстрировать как в плагине поднять свою БД и работать с ней.
 
 В SQL используется плейсхолдер `${table:import_log}` — runtime подставляет имя таблицы с префиксом плагина (`plugin_com_velitask_plugin_example_import_log`), чтобы избежать коллизий с другими плагинами.
 
@@ -42,7 +42,7 @@ src/main/resources/
 
 Ключи строятся по schema `PluginExample.Indicator.<name>.<property>` — например `PluginExample.Indicator.speedometer.title`, `PluginExample.Indicator.speedometer.tags`. Префикс `PluginExample` задан как `Plagin.KEY`; константа `Plagin.KEY_INDICATOR` добавляет `.Indicator`.
 
-Плагин загружает обе локали (см. [`defineAdditionLocales()`](Code/Plagin_ru) — возвращает `["ru"]` помимо UI-локали). Это гарантирует, что русские строки доступны даже когда UI запущен с английской локалью.
+Плагин загружает обе локали (см. [`defineAdditionLocales()`](Plagin) — возвращает `["ru"]` помимо UI-локали). Это гарантирует, что русские строки доступны даже когда UI запущен с английской локалью.
 
 **Bundle регистрируется через manifest** — в [build.gradle](https://github.com/velitask/plugin-example/blob/main/build.gradle) указан атрибут `Velitask-Plugin-Localization: strings/strings`. SDK автоматически загружает оба файла bundle при инициализации плагина.
 
@@ -54,7 +54,7 @@ src/main/resources/
 
 Графика спидометра в этом шаблоне сделана через SVG для масштабируемости. SVG загружается через [`SvgProperty`][javadoc-SvgProperty] с `.bind(selector, attr, ColorProperty)` — runtime подставляет текущие цвета пользователя в атрибуты SVG-элементов.
 
-**Файлы (используются [SpeedometerIndicator](Code/SpeedometerIndicator_ru)):**
+**Файлы (используются [SpeedometerIndicator](SpeedometerIndicator)):**
 
 - **`background.svg`** — круглый фон спидометра (bind `.ring` → `mBgColor`).
 - **`delimiter.svg`** — деления шкалы (bind `.tick-major` и `.tick-minor` → `mScaleColor`).
@@ -69,11 +69,13 @@ src/main/resources/
 2. Объявить `SvgProperty` в индикаторе с этим путём: `new SvgProperty("name", "svg/file.svg")`.
 3. Прописать `.bind(...)` для каждого настраиваемого цвета — selector в SVG должен быть стилизован через `<style>` или быть атрибутом `fill`/`stroke` элемента.
 
-**Как заменить графику в шаблоне:** при форке скорее всего захотите переписать `arrow.svg` под свой стиль или нарисовать новые `numeric_*.svg` для других диапазонов скорости. Соблюдайте структуру CSS-селекторов — иначе биндинги в [SpeedometerIndicator](Code/SpeedometerIndicator_ru) перестанут работать.
+**Как заменить графику в шаблоне:** при форке скорее всего захотите переписать `arrow.svg` под свой стиль или нарисовать новые `numeric_*.svg` для других диапазонов скорости. Соблюдайте структуру CSS-селекторов — иначе биндинги в [SpeedometerIndicator](SpeedometerIndicator) перестанут работать.
 
 ## Полезные ссылки
 
 - [Java ClassLoader.getResourceAsStream](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/ClassLoader.html#getResourceAsStream(java.lang.String)) — основной способ доступа к этим ресурсам в runtime.
-- Эталонная реализация работы с SVG-ресурсами — [SpeedometerIndicator](Code/SpeedometerIndicator_ru).
+- Эталонная реализация работы с SVG-ресурсами — [SpeedometerIndicator](SpeedometerIndicator).
 
 [javadoc-SvgProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/SvgProperty.html
+
+
