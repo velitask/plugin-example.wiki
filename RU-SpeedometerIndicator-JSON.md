@@ -1,6 +1,6 @@
 # SpeedometerIndicator JSON
 
-[Вверх](README) | [Код](SpeedometerIndicator) | [English](../en/SpeedometerIndicator_json)
+[Вверх](RU-Developer) | [Код](RU-SpeedometerIndicator) | [English](EN-SpeedometerIndicator-JSON)
 
 ## Назначение
 

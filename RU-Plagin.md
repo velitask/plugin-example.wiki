@@ -1,6 +1,6 @@
 # Plagin
 
-[Вверх](README) | [Следующий](SpeedometerIndicator) | [English](../en/Plagin)
+[Вверх](RU-Developer) | [Следующий](RU-SpeedometerIndicator) | [English](EN-Plagin)
 
 ## Полный исходник с краткими пояснениями
 

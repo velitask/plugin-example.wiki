@@ -4,12 +4,12 @@ This wiki uses `Home.md` as the GitHub Wiki entry page.
 
 Choose a language:
 
-- [Русская документация](ru/README)
-- [English documentation](en/README)
-- [Русская пользовательская документация](ru_user/README)
-- [English user documentation](en_user/README)
-- [Русская документация JSON-шаблонов](ru_user_json/README)
-- [English JSON template documentation](en_user_json/README)
+- [Русская документация](RU-Developer)
+- [English documentation](EN-Developer)
+- [Русская пользовательская документация](RU-User)
+- [English user documentation](EN-User)
+- [Русская документация JSON-шаблонов](RU-User-JSON)
+- [English JSON template documentation](EN-User-JSON)
 
 ## What is here
 

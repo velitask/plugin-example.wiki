@@ -1,6 +1,6 @@
 # Speedometer JSON
 
-[Back to list](README) | [Indicator page](../en_user/SpeedometerIndicator)
+[Back to list](EN-User-JSON) | [Indicator page](EN-User-SpeedometerIndicator)
 
 ## Purpose
 

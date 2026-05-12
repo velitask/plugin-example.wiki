@@ -1,6 +1,6 @@
 # Спидометр
 
-[К списку](README) | [JSON-шаблон](../ru_user_json/SpeedometerIndicator)
+[К списку](RU-User) | [JSON-шаблон](RU-User-JSON-SpeedometerIndicator)
 
 ## Что делает
 

@@ -1,6 +1,6 @@
 # Speedometer
 
-[Back to list](README) | [JSON template](../en_user_json/SpeedometerIndicator)
+[Back to list](EN-User) | [JSON template](EN-User-JSON-SpeedometerIndicator)
 
 ## What it does
 

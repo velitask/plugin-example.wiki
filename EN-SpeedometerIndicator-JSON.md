@@ -1,6 +1,6 @@
 # SpeedometerIndicator JSON
 
-[Up](README) | [Code](SpeedometerIndicator) | [Русский](../ru/SpeedometerIndicator_json)
+[Up](EN-Developer) | [Code](EN-SpeedometerIndicator) | [Русский](RU-SpeedometerIndicator-JSON)
 
 ## Purpose
 
