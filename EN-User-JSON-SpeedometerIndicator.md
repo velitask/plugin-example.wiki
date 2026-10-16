@@ -1,106 +1,63 @@
 # Speedometer JSON
 
-[Back to list](EN-User-JSON) | [Indicator page](EN-User-SpeedometerIndicator)
+[Back to list](EN-User-JSON) | [Indicator description](EN-User-SpeedometerIndicator) | [Русский](RU-User-JSON-SpeedometerIndicator)
 
 ## Purpose
 
-This page helps you manually configure a JSON template for the speedometer. The indicator name in the template is `speedometer`.
+This page describes the JSON template of the "Speedometer" indicator for manual editing: which fields exist, which values are allowed and what you get if you leave the default value.
 
-## Full Template
-
-The template below contains all speedometer settings with the initial values defined in the indicator code.
+## Full template
 
 ```json
 {
-  "name": "speedometer",
+  "name": "com.velitask.plugin.example.speedometer",
   "data": {
-    "maket": {
-      "preset": "auto"
-    },
+    "maket": { "preset": "auto" },
     "properties": {
-      "Distance": {
-        "sourceId": {},
-        "sensorId": {}
-      },
-      "speedScale": {
-        "value": 2
-      },
+      "Distance": {},
+      "speedScale": { "value": 2 },
       "font": {
         "name": "Dialog",
         "style": 0,
         "size": 48,
-        "color": {
-          "r": 255,
-          "g": 255,
-          "b": 255,
-          "a": 255
-        }
+        "color": { "r": 255, "g": 255, "b": 255, "a": 255 }
       },
       "textTemplate": {
         "template": "{curr}",
-        "vars": {
-          "curr": "%.0f"
-        }
+        "vars": { "curr": "%.0f" }
       },
-      "bgColor": {
-        "r": 204,
-        "g": 204,
-        "b": 204,
-        "a": 51
-      },
-      "scaleColor": {
-        "r": 255,
-        "g": 255,
-        "b": 255,
-        "a": 255
-      },
-      "arrowFillColor": {
-        "r": 204,
-        "g": 88,
-        "b": 84,
-        "a": 255
-      },
-      "arrowStrokeColor": {
-        "r": 255,
-        "g": 255,
-        "b": 255,
-        "a": 255
-      },
-      "arrowStrokeWidth": {
-        "value": 2.5
-      }
+      "bgColor": { "r": 204, "g": 204, "b": 204, "a": 51 },
+      "scaleColor": { "r": 255, "g": 255, "b": 255, "a": 255 },
+      "arrowFillColor": { "r": 204, "g": 88, "b": 84, "a": 255 },
+      "arrowStrokeColor": { "r": 255, "g": 255, "b": 255, "a": 255 },
+      "arrowStrokeWidth": {}
     }
   }
 }
 ```
 
-## Settings
+An empty object `{}` means the default value: for `Distance` no sensor is selected (it will be picked automatically), for `arrowStrokeWidth` the width is `2.5`.
 
-Field names are case-sensitive: `speedScale` and `speedscale` are different names.
+## Settings
 
 ### Distance
 
-Selects the speed source. If `sourceId` and `sensorId` are left empty, Velitask can choose a suitable sensor when the template is added.
+Selects the distance sensor the speed is taken from. Leave it empty in a template: the sensor is picked automatically when the indicator is added to a project.
 
 ```json
 {
-  "Distance": {
-    "sourceId": {},
-    "sensorId": {}
-  }
+  "Distance": {}
 }
 ```
 
 | Field | Values | What it does |
 |---|---|---|
-| `sourceId` | `{}` or `{ "localId": number }` | Data source in the current project. |
-| `sensorId` | `{}` or `{ "localId": number }` | Speed sensor inside the source. |
-
-`localId` depends on the current project. If you need a strictly selected sensor, export a template from Velitask and copy the `Distance` block from it.
+| `sourceId` | `{"value": number}` | The source identifier in the project. Not specified in a template. |
+| `sensorId` | `{"value": number}` | The sensor identifier in the source. Not specified in a template. |
 
 ### speedScale
 
-Selects the maximum value of the speedometer scale.
+The maximum of the speedometer scale. A full needle turn corresponds to the selected maximum.
 
 ```json
 {
@@ -112,20 +69,18 @@ Selects the maximum value of the speedometer scale.
 
 | Field | Values | What it does |
 |---|---|---|
-| `value` | `0`, `1`, `2`, `3` | Index of the selected scale. |
+| `value` | `0`, `1`, `2`, `3` | The index of the selected scale. |
 
 | `value` | Scale |
 |---|---|
-| `0` | `40` km/h |
-| `1` | `80` km/h |
-| `2` | `160` km/h |
-| `3` | `320` km/h |
-
-Initial value: `2`, scale `160` km/h.
+| `0` | 40 km/h |
+| `1` | 80 km/h |
+| `2` | 160 km/h (default) |
+| `3` | 320 km/h |
 
 ### font
 
-Configures the font and color of the number in the center of the speedometer.
+Font and color of the number in the center.
 
 ```json
 {
@@ -133,26 +88,24 @@ Configures the font and color of the number in the center of the speedometer.
     "name": "Dialog",
     "style": 0,
     "size": 48,
-    "color": {
-      "r": 255,
-      "g": 255,
-      "b": 255,
-      "a": 255
-    }
+    "color": { "r": 255, "g": 255, "b": 255, "a": 255 }
   }
 }
 ```
 
 | Field | Values | What it does |
 |---|---|---|
-| `name` | font name | Selects the font family. If the font is unavailable, the system may replace it. |
-| `style` | `0`, `1`, `2` | `0` regular, `1` bold, `2` italic. |
-| `size` | number `1+` | Text size. |
-| `color` | color object | Color of the center number. |
+| `name` | string | The font name. `Dialog` by default. |
+| `style` | `0`, `1`, `2` | Style: `0` plain, `1` bold, `2` italic. |
+| `size` | `1..999` | The font size. `48` by default. |
+| `color.r` | `0..255` | Red channel. |
+| `color.g` | `0..255` | Green channel. |
+| `color.b` | `0..255` | Blue channel. |
+| `color.a` | `0..255` | Opacity: `0` fully transparent, `255` opaque. |
 
 ### textTemplate
 
-Configures the text in the center of the speedometer.
+The template of the number in the center. It builds a string from the current speed in km/h.
 
 ```json
 {
@@ -167,40 +120,24 @@ Configures the text in the center of the speedometer.
 
 | Field | Values | What it does |
 |---|---|---|
-| `template` | string | Center text. Current speed is inserted as `{curr}`. |
-| `vars.curr` | number format | Formats the `{curr}` value. |
+| `template` | string | The resulting text with variables in curly braces. `{curr}` by default. |
+| `vars` | object | The formats of the variables. |
 
-| Format | Result |
-|---|---|
-| `%.0f` | Integer: `82`. |
-| `%.1f` | One decimal place: `82.4`. |
-| `%.2f` | Two decimal places: `82.35`. |
+#### Template variables
 
-Example with a label:
+| Variable | Default format | What it shows |
+|---|---|---|
+| `{curr}` | `%.0f` | Current speed in km/h. |
 
-```json
-{
-  "textTemplate": {
-    "template": "{curr} km/h",
-    "vars": {
-      "curr": "%.0f"
-    }
-  }
-}
-```
+The format `%.0f` shows an integer, `%.1f` shows one digit after the decimal point. You can add text to the template: for example, `"{curr} km/h"`.
 
 ### bgColor
 
-Sets the color of the circular background under the scale.
+The color of the round background under the scale. Transparency is set by the `a` channel; by default the background is semi-transparent.
 
 ```json
 {
-  "bgColor": {
-    "r": 204,
-    "g": 204,
-    "b": 204,
-    "a": 51
-  }
+  "bgColor": { "r": 204, "g": 204, "b": 204, "a": 51 }
 }
 ```
 
@@ -209,20 +146,15 @@ Sets the color of the circular background under the scale.
 | `r` | `0..255` | Red channel. |
 | `g` | `0..255` | Green channel. |
 | `b` | `0..255` | Blue channel. |
-| `a` | `0..255` | Opacity: `0` is fully transparent, `255` is opaque. |
+| `a` | `0..255` | Opacity: `0` fully transparent, `255` opaque. `51` by default. |
 
 ### scaleColor
 
-Sets the color of scale ticks and numbers.
+The color of the scale ticks and numbers.
 
 ```json
 {
-  "scaleColor": {
-    "r": 255,
-    "g": 255,
-    "b": 255,
-    "a": 255
-  }
+  "scaleColor": { "r": 255, "g": 255, "b": 255, "a": 255 }
 }
 ```
 
@@ -231,20 +163,15 @@ Sets the color of scale ticks and numbers.
 | `r` | `0..255` | Red channel. |
 | `g` | `0..255` | Green channel. |
 | `b` | `0..255` | Blue channel. |
-| `a` | `0..255` | Opacity: `0` is fully transparent, `255` is opaque. |
+| `a` | `0..255` | Opacity: `0` fully transparent, `255` opaque. |
 
 ### arrowFillColor
 
-Sets the main needle color.
+The needle fill. The same color, but semi-transparent, paints the arc behind the needle.
 
 ```json
 {
-  "arrowFillColor": {
-    "r": 204,
-    "g": 88,
-    "b": 84,
-    "a": 255
-  }
+  "arrowFillColor": { "r": 204, "g": 88, "b": 84, "a": 255 }
 }
 ```
 
@@ -253,20 +180,15 @@ Sets the main needle color.
 | `r` | `0..255` | Red channel. |
 | `g` | `0..255` | Green channel. |
 | `b` | `0..255` | Blue channel. |
-| `a` | `0..255` | Opacity: `0` is fully transparent, `255` is opaque. |
+| `a` | `0..255` | Opacity: `0` fully transparent, `255` opaque. |
 
 ### arrowStrokeColor
 
-Sets the color of the needle outline and center point.
+The color of the needle stroke and the center dot.
 
 ```json
 {
-  "arrowStrokeColor": {
-    "r": 255,
-    "g": 255,
-    "b": 255,
-    "a": 255
-  }
+  "arrowStrokeColor": { "r": 255, "g": 255, "b": 255, "a": 255 }
 }
 ```
 
@@ -275,22 +197,26 @@ Sets the color of the needle outline and center point.
 | `r` | `0..255` | Red channel. |
 | `g` | `0..255` | Green channel. |
 | `b` | `0..255` | Blue channel. |
-| `a` | `0..255` | Opacity: `0` is fully transparent, `255` is opaque. |
+| `a` | `0..255` | Opacity: `0` fully transparent, `255` opaque. |
 
 ### arrowStrokeWidth
 
-Sets the needle outline width.
+The needle stroke width. An empty object `{}` means the default value `2.5`.
 
 ```json
 {
-  "arrowStrokeWidth": {
-    "value": 2.5
-  }
+  "arrowStrokeWidth": {}
+}
+```
+
+To set your own value:
+
+```json
+{
+  "arrowStrokeWidth": { "value": 4.0 }
 }
 ```
 
 | Field | Values | What it does |
 |---|---|---|
-| `value` | number `0+` | Outline width. |
-
-Initial value: `2.5`.
+| `value` | number | The stroke width. The larger the number, the thicker the stroke. If the field is absent, `2.5` is used. |

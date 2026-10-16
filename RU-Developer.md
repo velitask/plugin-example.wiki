@@ -2,45 +2,49 @@
 
 [English](EN-Developer) | [Главная](Home)
 
-Документация для [`plugin-example`](https://github.com/velitask/plugin-example) — **минимального рабочего шаблона** плагина для [Velitask](https://velitask.com). Один индикатор-пример (спидометр), точка входа, своя БД-смок-тест, локализация, SVG-ассеты — всё как у настоящего плагина, но в максимально компактном виде. Идея — форкнуть и адаптировать под свой проект.
+Документация для [`plugin-example`](https://github.com/velitask/plugin-example) — **минимального рабочего шаблона** плагина для [Velitask](https://velitask.com). В нём один индикатор-пример (спидометр), точка входа, собственная база данных плагина, локализация и SVG-графика: всё как у настоящего плагина, но в максимально компактном виде. Идея — форкнуть шаблон и адаптировать под свой проект.
 
-Эта wiki — **техническое описание именно этого шаблона**: как устроена точка входа, как сделан спидометр, какие ресурсы и зачем. Это **не туториал** «как написать свой плагин с нуля» — для этого читайте [SDK Quick Start](https://github.com/velitask/velitask-sdk/wiki/Quick-Start) и [Plugin Architecture](https://github.com/velitask/velitask-sdk/wiki/Plugin-Architecture).
+Эта wiki — **техническое описание именно этого шаблона**: как устроена точка входа, как сделан спидометр, какие ресурсы нужны и зачем. Это **не туториал** «как написать плагин с нуля»: для этого читайте wiki SDK — [Введение](https://github.com/velitask/velitask-sdk/wiki/RU-01-introduction) и [Сборка и подключение](https://github.com/velitask/velitask-sdk/wiki/RU-03-build-and-connect).
 
 ## Хочу свой плагин
 
 Два пути:
 
-- **Форк этого репо (рекомендуется)** — самый быстрый старт. Форкаете [`plugin-example`](https://github.com/velitask/plugin-example), меняете UID (`com.velitask.plugin.example` → свой), переименовываете пакет, переписываете спидометр под свой индикатор или добавляете новые рядом. Собираете `./gradlew jar` → готов к установке.
-- **С нуля по SDK туториалу** — если хочется глубоко понять устройство. Прочитайте [SDK Quick Start](https://github.com/velitask/velitask-sdk/wiki/Quick-Start), потом [Plugin Architecture](https://github.com/velitask/velitask-sdk/wiki/Plugin-Architecture), потом смотрите этот шаблон как референс.
+- **Форк этого репозитория (рекомендуется).** Форкните [`plugin-example`](https://github.com/velitask/plugin-example), смените `UID` (`com.velitask.plugin.example`) и префикс ключей `KEY` в [Plagin](RU-Plagin), при необходимости переименуйте пакет (и обновите `Velitask-Plugin-Class` в `build.gradle`), перепишите спидометр под свой индикатор или добавьте новые рядом. Команда `./gradlew jar` собирает jar плагина.
+- **С нуля по руководству SDK.** Прочитайте [Введение](https://github.com/velitask/velitask-sdk/wiki/RU-01-introduction) и [Сборку и подключение](https://github.com/velitask/velitask-sdk/wiki/RU-03-build-and-connect), а этот шаблон используйте как образец.
 
-Готовый PR с улучшением шаблона — присылайте. Мы рассматриваем разумные предложения.
+Готовый pull request с улучшением шаблона присылайте: разумные предложения мы рассматриваем.
 
 ## Сообщество
 
-Чаты, каналы, обсуждения — на [velitask.com](https://velitask.com), раздел community с актуальными ссылками (Telegram и др.).
-
-Баги и фича-реквесты по этому шаблону — [GitHub Issues](https://github.com/velitask/plugin-example/issues).
+Чаты, каналы и обсуждения — на [velitask.com](https://velitask.com), в разделе community с актуальными ссылками. Ошибки и пожелания по шаблону — в [GitHub Issues](https://github.com/velitask/plugin-example/issues).
 
 ## Состав плагина
 
-В этом шаблоне намеренно один индикатор — чтобы код легко читался. Полнофункциональный пример с десятком индикаторов и аналитикой — [plugin-official](https://github.com/velitask/plugin-official).
+В шаблоне намеренно один индикатор, чтобы код легко читался. Полнофункциональный пример с множеством индикаторов — [plugin-official](https://github.com/velitask/plugin-official).
 
 | Класс | JSON | Что это |
 |---|---|---|
-| [Plagin](RU-Plagin) | - | Точка входа `IPlagin`. Регистрирует UID, версию, локали, единственный индикатор, своя SQLite-БД (smoke-test PluginDatabase API), хук `onSourceImported` пишет лог импорта. |
-| [SpeedometerIndicator](RU-SpeedometerIndicator) | [JSON](RU-SpeedometerIndicator-JSON) | Круговой спидометр со стрелкой и числом. SVG-графика с настраиваемыми цветами, четыре шкалы (40/80/160/320 km/h), два скина (`night`, `racing`). Эталон «SVG-driven» индикатора. |
+| [Plagin](RU-Plagin) | — | Точка входа плагина: идентификатор, версия, версия базы данных, дополнительные языки, список индикаторов и хук `onSourceImported`, который пишет запись об импорте в таблицу плагина. |
+| [SpeedometerIndicator](RU-SpeedometerIndicator) | [JSON](RU-SpeedometerIndicator-JSON) | Круговой спидометр со стрелкой и числом. SVG-графика с настраиваемыми цветами, четыре шкалы (40, 80, 160, 320 км/ч), два скина: `night` и `racing`. |
 
 ## Ресурсы
 
-Описание файлов в `src/main/resources/` плагина (SQL миграция БД плагина, локализация, SVG-графика спидометра) — на странице [Resources](RU-Resources).
+Файлы из `src/main/resources/` — схема базы данных плагина, локализация и SVG-графика спидометра — описаны на странице [Resources](RU-Resources).
 
-## Как читать код
+## Как читать страницы кода
 
-Каждому Java-классу плагина соответствует wiki-страница рядом с остальными документами языка: [Plagin](RU-Plagin), [SpeedometerIndicator](RU-SpeedometerIndicator). На странице есть **полный исходник** и подробный разбор: что хранит каждое поле, какой контракт у каждого метода, как выглядит render-цикл, какие ловушки. У страниц индикаторов может быть парная `_json`-страница с описанием формата сохранения в проекте и шаблоне. Production-код в `src/main/java/...` намеренно **чистый** (без JavaDoc и комментариев) — всё описание живёт здесь, в wiki, как «книга о коде».
+Каждому Java-классу плагина соответствует страница с **полным исходником** и разбором: что хранит поле, что делает метод, в каком порядке идёт рисование, какие есть ограничения. Production-код в `src/main/java/...` намеренно **чистый** — без JavaDoc и комментариев; пояснения живут в wiki, в виде коротких комментариев внутри блока с кодом и в тексте под ним. Порядок чтения: [Plagin](RU-Plagin), затем [SpeedometerIndicator](RU-SpeedometerIndicator).
+
+Формат сохранения индикатора в проекте и шаблоне описан на странице [SpeedometerIndicator JSON](RU-SpeedometerIndicator-JSON).
+
+## Документация для пользователей
+
+- [Индикаторы plugin-example](RU-User) — что показывает индикатор и какие настройки есть в интерфейсе.
+- [JSON-шаблоны индикаторов](RU-User-JSON) — как вручную собрать JSON-шаблон.
 
 ## Полезные ссылки
 
-- [README репозитория](https://github.com/velitask/plugin-example/blob/main/README.md) — quick start, build, install
-- [SDK wiki](https://github.com/velitask/velitask-sdk/wiki) — концепции и Quick Start для разработки плагинов
-- [SDK JavaDoc](https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/latest/javadoc/) — точный контракт API
-- [`plugin-official`](https://github.com/velitask/plugin-official) — полнофункциональный production-плагин (более крупный пример)
+- [README](https://github.com/velitask/plugin-example/blob/main/README.md) — быстрый старт, сборка и установка.
+- [Wiki SDK](https://github.com/velitask/velitask-sdk/wiki) — концепции и руководство по разработке плагинов.
+- [`plugin-official`](https://github.com/velitask/plugin-official) — полнофункциональный плагин, более крупный пример.

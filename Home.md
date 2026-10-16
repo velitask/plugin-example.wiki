@@ -16,6 +16,6 @@ Choose a language:
 - plugin overview;
 - resources overview;
 - documented source pages;
-- indicator JSON persistence pages.
+- indicator JSON persistence pages;
 - user-facing indicator pages;
 - user-facing JSON template pages.

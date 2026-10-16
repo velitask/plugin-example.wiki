@@ -14,90 +14,59 @@ import com.velitask.sdk.IIndicator;
 import com.velitask.sdk.IPlagin;
 import com.velitask.sdk.db.PluginDatabase;
 
-/*
- * Точка входа плагина-примера. Velitask загружает класс по атрибуту
- * Velitask-Plugin-Class из манифеста собранного jar-а и через интерфейс
- * IPlagin получает все необходимые метаданные плагина.
- */
+/* Точка входа плагина: класс указан в манифесте jar (Velitask-Plugin-Class). */
 public class Plagin implements IPlagin {
 
-    /*
-     * Стабильный уникальный идентификатор плагина.
-     * Velitask использует его для регистрации, конфликт-разрешения
-     * и ссылок из сохранённых проектов.
-     */
+    /* Стабильный идентификатор плагина. Хранится в проектах, менять нельзя. */
     public static final String UID = "com.velitask.plugin.example";
 
-    /*
-     * Базовый префикс для ключей локализации этого плагина.
-     * Все строки в strings.properties начинаются с PluginExample.
-     */
+    /* Префикс ключей локализации плагина. */
     public static final String KEY = "PluginExample";
 
-    /* Префикс для ключей всех индикаторов плагина: PluginExample.Indicator. */
+    /* Префикс ключей локализации индикаторов. */
     public static final String KEY_INDICATOR = KEY + ".Indicator";
 
-    /*
-     * Возвращает UID плагина. Не меняется между версиями — иначе
-     * сохранённые проекты потеряют ссылки на плагин и его индикаторы.
-     */
     @Override
     public String getUID() {
         return UID;
     }
 
-    /*
-     * Версия плагина в формате semver. Используется для UI настроек
-     * и проверки совместимости с проектами.
-     */
     @Override
+    /* Версия плагина (строка). */
     public String getVersion() {
         return "1.0.0";
     }
 
-    /*
-     * Версия схемы БД плагина = 1. SDK выполняет sql/setup/create.sql
-     * при первой установке и sql/setup/upgrade-N.sql при bump до N.
-     * См. resources/sql/setup/create.sql.
-     */
     @Override
+    /* Версия схемы БД плагина: create.sql описывает именно её. */
     public int getDbVersion() {
         return 1;
     }
 
-    /*
-     * Дополнительные локали (помимо UI-локали) — гарантируют, что
-     * русский bundle загружен даже если UI запущен с английской локалью.
-     * Имена соответствуют суффиксам файлов strings_<locale>.properties.
-     */
     @Override
+    /* Дополнительные локали: русские строки грузятся при любом языке интерфейса. */
     public String[] defineAdditionLocales() {
         return new String[] { "ru" };
     }
 
-    /*
-     * Возвращает список индикаторов плагина в порядке появления
-     * в picker'е. В этом шаблоне один индикатор — Speedometer.
-     * Для своего плагина добавляйте новые в этот массив.
-     */
     @Override
+    /* Список индикаторов плагина: здесь один. */
     public IIndicator[] defineIndicators() {
         return new IIndicator[] {
                 new SpeedometerIndicator()
         };
     }
 
-    /*
-     * Хук импорта source: вызывается SDK один раз на каждый импортируемый
-     * source, single-threaded. В шаблоне — smoke-test PluginDatabase API:
-     * пишем в свою таблицу import_log запись «source X обработан в момент Y».
-     * INSERT OR REPLACE — идемпотентность по source_id.
-     */
     @Override
+    /* Хук после импорта источника: пишем строку в таблицу import_log. */
     public void onSourceImported(IFileSource source, PluginDatabase db) {
         if (db == null || source == null) {
             return;
         }
+        /*
+         * ${table:import_log} подставляется как имя таблицы с префиксом плагина.
+         * INSERT OR REPLACE по source_id: повторный вызов не создаёт дубликатов.
+         */
         db.execute(
                 "INSERT OR REPLACE INTO ${table:import_log}"
                 + " (source_id, source_path, processed_at) VALUES (?, ?, ?)",
@@ -111,24 +80,30 @@ public class Plagin implements IPlagin {
 
 ## Назначение
 
-`Plagin` — точка входа плагина-примера. Реализует контракт [`IPlagin`][javadoc-IPlagin]: фиксирует uid и версию, гарантирует загрузку русского bundle локализации, регистрирует единственный индикатор-пример (Speedometer) и при импорте каждого source пишет smoke-запись в свою БД (демонстрация PluginDatabase API).
+`Plagin` — точка входа плагина-примера. Он реализует контракт `IPlagin` из SDK: сообщает приложению идентификатор и версию плагина, версию схемы его базы данных, дополнительные языки, список индикаторов, а при импорте источника записывает строку в собственную таблицу.
 
-При форке шаблона **обязательно меняются**: `UID`, `KEY` (префикс локализации), `Velitask-Plugin-Class` в `build.gradle`. Имя пакета и класса можно оставить или переименовать — на UID/KEY это не влияет.
+При форке шаблона обязательно меняются `UID` и `KEY`, а также атрибут `Velitask-Plugin-Class` в [build.gradle](https://github.com/velitask/plugin-example/blob/main/build.gradle), если вы переименовываете пакет или класс.
 
 ## Как работает
 
-**Регистрация и идентификация.** Возвращает стабильный uid `com.velitask.plugin.example` (используется во всех сохранённых проектах и DB-метаданных, менять нельзя), версию (вручную из `build.gradle`), массив с одним [`IIndicator`][javadoc-IIndicator], и `defineAdditionLocales()` со списком `"ru"` — чтобы русский bundle грузился даже при английской UI-локали.
+**Регистрация и идентификация.** Приложение находит класс по атрибуту `Velitask-Plugin-Class` в манифесте jar и создаёт его экземпляр. `getUID()` возвращает `com.velitask.plugin.example`: этот идентификатор записан в сохранённых проектах и шаблонах, поэтому менять его без миграции нельзя. `getVersion()` возвращает строку `1.0.0`. `defineIndicators()` возвращает массив из одного индикатора — [SpeedometerIndicator](RU-SpeedometerIndicator).
 
-**Своя БД плагина.** `getDbVersion()` = 1 — runtime SDK выполняет [`sql/setup/create.sql`](https://github.com/velitask/plugin-example/blob/main/src/main/resources/sql/setup/create.sql) при первой установке плагина в проект; при bump версии запускается соответствующий `upgrade-N.sql`. Единственная таблица в шаблоне — `import_log` (`source_id`, `source_path`, `processed_at`) — нужна только как smoke-test PluginDatabase API, без бизнес-логики.
+**Локализация.** Константа `KEY` (`PluginExample`) — общий префикс ключей строк, а `KEY_INDICATOR` (`PluginExample.Indicator`) — префикс ключей индикаторов; индикатор достраивает ключи от него. `defineAdditionLocales()` возвращает `["ru"]`: русские строки загружаются вместе со строками текущего языка интерфейса. Сами файлы описаны на странице [Resources](RU-Resources).
 
-**Хук импорта source.** `onSourceImported(source, db)` вызывается SDK single-threaded для каждого импортируемого source. В шаблоне — `INSERT OR REPLACE` в `import_log` (идемпотентно по `source_id`). Это **демонстрация контракта** хука; в production-плагине сюда обычно идёт реальная аналитика (см. [VelitaskPlagin.onSourceImported](https://github.com/velitask/plugin-official/wiki/VelitaskPlagin) — slope-группы).
+**База данных плагина.** `getDbVersion()` возвращает `1`: у плагина есть своя база внутри проекта.
+
+- Если у проекта нет сохранённой версии базы этого плагина, выполняется только [`create.sql`](https://github.com/velitask/plugin-example/blob/main/src/main/resources/sql/setup/create.sql) — полный слепок схемы текущей версии, после чего версия записывается равной `getDbVersion()`. Файлы `upgrade-N.sql` в этом случае не выполняются.
+- Если проект хранит более старую версию, выполняется цепочка `upgrade-(old+1)` … `upgrade-getDbVersion()`: файл `upgrade-N.sql` переводит базу с версии `N-1` на `N`. Сейчас версия одна, файлов `upgrade-N.sql` в плагине нет.
+- Если базу не удалось привести к нужной версии, плагин отключается от проекта, проект открывается без него, а запись попадает в журнал приложения.
+
+Единственная таблица — `import_log` (`source_id`, `source_path`, `processed_at`). Она нужна только как пример работы с `PluginDatabase`, бизнес-логики на её данных нет. Подробнее — на странице [Resources](RU-Resources).
+
+**Хук импорта источника.** `onSourceImported(source, db)` вызывается после импорта источника и выполняется в одном потоке с импортом, поэтому `db.execute(...)` можно вызывать без синхронизации. Хук также вызывается для уже существующих источников, когда плагин подключают к проекту или поднимают версию его базы, поэтому запись должна быть идемпотентной. В шаблоне это обеспечивает `INSERT OR REPLACE` по ключу `source_id`. Если `db` или `source` равны `null`, метод ничего не делает.
 
 ## Особенности и ограничения
 
-- **`Velitask-Plugin-Class` в манифесте** жёстко указан в [build.gradle](https://github.com/velitask/plugin-example/blob/main/build.gradle). При переименовании пакета или класса — обновить и манифест.
-- **`KEY = "PluginExample"`** не совпадает с UID — это намеренно: UID длинный (reverse-domain), а ключи локализации лучше держать короткими и читаемыми. При форке не забыть поменять и uid, и KEY.
-- **`onSourceImported` использует placeholder `${table:import_log}`** — runtime подставит имя таблицы с префиксом плагина, чтобы избежать коллизий с другими плагинами.
-- **Нет inner-классов** — Plagin это чистая реализация `IPlagin`, без вспомогательных типов рядом.
-
-[javadoc-IPlagin]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/IPlagin.html
-[javadoc-IIndicator]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/IIndicator.html
+- `KEY` намеренно не совпадает с `UID`: идентификатор длинный, а ключи строк лучше держать короткими. При форке меняйте оба значения.
+- Версия `1.0.0` задана строкой в `getVersion()`; версия в [build.gradle](https://github.com/velitask/plugin-example/blob/main/build.gradle) (`version`) используется в имени jar и с `getVersion()` автоматически не связана.
+- В SQL-запросе используется подстановка `${table:import_log}`: среда выполнения заменяет её на имя таблицы с префиксом плагина (`plugin_com_velitask_plugin_example_import_log`), чтобы таблицы разных плагинов не пересекались.
+- Если собственная база плагину не нужна, верните из `getDbVersion()` значение `0`, удалите `sql/setup/` и метод `onSourceImported`.
+- Вложенных классов в `Plagin` нет: это чистая реализация `IPlagin`.

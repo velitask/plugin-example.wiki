@@ -1,14 +1,15 @@
 # SpeedometerIndicator
 
-[Up](EN-Developer) | [Previous](EN-Plagin) | [JSON](EN-SpeedometerIndicator-JSON) | [Русский](RU-SpeedometerIndicator)
+[Up](EN-Developer) | [Previous](EN-Plagin) | [Русский](RU-SpeedometerIndicator)
 
-## Full source with brief explanations
+## Full source with short explanations
 
-Below is the full source of the class in documentation form. Comments inside the block explain the purpose of the class parts, but they are not stored in the working file [SpeedometerIndicator.java](https://github.com/velitask/plugin-example/blob/main/src/main/java/com/velitask/plugin/example/SpeedometerIndicator.java): production code stays clean, and the explanations live in the wiki.
+Below is the full source of the class in documentation form. The comments inside the block explain the purpose of the parts of the class, but they are not kept in the working file [SpeedometerIndicator.java](https://github.com/velitask/plugin-example/blob/main/src/main/java/com/velitask/plugin/example/SpeedometerIndicator.java): the production code stays clean, and the explanations live in the wiki. The format in which the indicator is saved is described on the [SpeedometerIndicator JSON](EN-SpeedometerIndicator-JSON) page.
 
 ```java
 package com.velitask.plugin.example;
 
+import com.velitask.sdk.FrameContext;
 import com.velitask.sdk.Indicator;
 import com.velitask.sdk.IndicatorContext;
 import com.velitask.sdk.IndicatorSkin;
@@ -36,26 +37,19 @@ import org.abricos.core.state.maket.HorizontalAlign;
 import org.abricos.core.state.maket.Maket;
 import org.abricos.core.state.maket.VerticalAlign;
 
-/*
- * Circular speedometer with SVG rendering, binding to the speed sensor,
- * configurable background / scale / arrow colors, range selection
- * (40 / 80 / 160 / 320 km/h), and a text template with skin presets.
- */
+/* Circular speedometer: needle, scale and the speed number in the center. */
 public class SpeedometerIndicator extends Indicator {
 
-    /* Stable technical indicator name. The SDK uses it as the type identifier. */
+    /* Indicator name in the layer JSON. It must not be changed without a migration. */
     public static final String NAME = "speedometer";
 
-    /* Base localization key. Plagin.KEY_INDICATOR + ".speedometer". */
+    /* Localization key prefix: PluginExample.Indicator.speedometer. */
     private static final String KEY = Plagin.KEY_INDICATOR + "." + NAME;
 
-    /* Speed data source. atom.speed (mm/hour) is converted to km/h in render(). */
+    /* Distance sensor (JSON key Distance): the speed is taken from its atom. */
     private final DistanceSensorProperty mDistance = new DistanceSensorProperty();
 
-    /*
-     * Available speedometer ranges. The enum value is the maximum km/h
-     * at which the arrow makes a full turn.
-     */
+    /* Scale maximum options; the order defines the saved speedScale index. */
     public static enum SpeedScale {
         SCALE_40(40),
         SCALE_80(80),
@@ -69,11 +63,8 @@ public class SpeedometerIndicator extends Indicator {
         }
     }
 
-    /*
-     * Anonymous EnumArrayProperty with default SCALE_160 and numeric
-     * labels (40, 80, 160, 320): no localization, the numbers speak for themselves.
-     */
     private static final String SPEED_SCALE = "speedScale";
+    /* Scale choice, 160 by default (index 2). Option labels: 40, 80, 160, 320. */
     private final EnumArrayProperty<SpeedScale> mSpeedScale = new EnumArrayProperty<>(SpeedScale.class) {
         {
             set(SpeedScale.SCALE_160);
@@ -100,38 +91,38 @@ public class SpeedometerIndicator extends Indicator {
         }
     };
 
-    /* Font and color of the numeric speed value in the center of the speedometer. */
+    /* Font and color of the number in the center (JSON key font). */
     private final FontColorProperty mText = new FontColorProperty();
 
-    /* Background circle color. Semi-transparent gray by default. */
     private static final String BG_COLOR = "bgColor";
+    /* Background color: gray, alpha 51 of 255. */
     private final ColorProperty mBgColor = new ColorProperty(
             new Color(204, 204, 204, 51),
             BG_COLOR,
             localized(KEY + "." + BG_COLOR + ".title"));
 
-    /* Tick and numeric scale color. White by default. */
     private static final String SCALE_COLOR = "scaleColor";
+    /* Color of the scale ticks and numbers. */
     private final ColorProperty mScaleColor = new ColorProperty(
             Color.WHITE,
             SCALE_COLOR,
             localized(KEY + "." + SCALE_COLOR + ".title"));
 
-    /* Arrow fill color. Warm red by default. */
     private static final String ARROW_FILL_COLOR = "arrowFillColor";
+    /* Needle fill; with alpha 112 of 255 it also colors the tail arc. */
     private final ColorProperty mArrowFillColor = new ColorProperty(
             new Color(0xcc, 0x58, 0x54),
             ARROW_FILL_COLOR,
             localized(KEY + "." + ARROW_FILL_COLOR + ".title"));
 
-    /* Arrow outline and central hub color. White by default. */
     private static final String ARROW_STROKE_COLOR = "arrowStrokeColor";
+    /* Needle stroke and the color of the center dot. */
     private final ColorProperty mArrowStrokeColor = new ColorProperty(
             Color.WHITE,
             ARROW_STROKE_COLOR,
             localized(KEY + "." + ARROW_STROKE_COLOR + ".title"));
 
-    /* Arrow outline width in SVG. Default is 2.5 px. */
+    /* Needle stroke width; the default value is 2.5. */
     private final DoubleProperty mArrowStrokeWidth = new DoubleProperty() {
         @Override
         public String getName() {
@@ -149,21 +140,19 @@ public class SpeedometerIndicator extends Indicator {
         }
     };
 
-    /* Speed value text template. Default = "%.0f", float skin = "%.1f". */
+    /* Template of the number in the center (JSON key textTemplate). */
     private final SpeedometerTextTemplateProperty mTemplate = new SpeedometerTextTemplateProperty();
 
     private TextTemplateProperty getTemplate() {
         return mTemplate;
     }
 
-    /* Base SVG asset folder in classpath resources. */
+    /*
+     * SVG parts of the dial. They are not part of defineProperties() and are not saved to JSON;
+     * bind substitutes the property value into an attribute of the SVG element with the given CSS class.
+     */
     private static final String SVG_PATH = "svg/speedometer/";
 
-    /*
-     * SVG assets with property binding to selectors inside SVG.
-     * .bind(selector, attr, property): runtime replaces the DOM node attribute
-     * with the current property value on each render.
-     */
     private final SvgProperty mBgSvg = new SvgProperty("BgSvg", SVG_PATH + "background.svg")
             .bind(".ring", "fill", mBgColor);
 
@@ -171,10 +160,7 @@ public class SpeedometerIndicator extends Indicator {
             .bind(".tick-major", "stroke", mScaleColor)
             .bind(".tick-minor", "stroke", mScaleColor);
 
-    /*
-     * Four numeric scale variants, one per SpeedScale.
-     * Render chooses the needed SVG by the current scale ordinal.
-     */
+    /* Four variants of the scale numbers; the index matches the SpeedScale order. */
     private final SvgProperty[] mScaleSvgs = new SvgProperty[] {
             new SvgProperty("scale40", SVG_PATH + "numeric_40.svg")
                     .bind(".number", "fill", mScaleColor),
@@ -185,7 +171,6 @@ public class SpeedometerIndicator extends Indicator {
             new SvgProperty("scale320", SVG_PATH + "numeric_320.svg")
                     .bind(".number", "fill", mScaleColor), };
 
-    /* Arrow with fill/stroke/stroke-width bound to user properties. */
     private final SvgProperty mArrowSvg = new SvgProperty("ArrowSvg", SVG_PATH + "arrow.svg")
             .bind(".arrow-body", "fill", mArrowFillColor)
             .bind(".arrow-body", "stroke", mArrowStrokeColor)
@@ -212,8 +197,8 @@ public class SpeedometerIndicator extends Indicator {
         return localized(KEY + ".tags");
     }
 
-    /* Initial layout: top-right, margins 50/50, size 500x500 (square). */
     @Override
+    /* Default placement: top-right corner, 500x500, right and bottom margins of 50. */
     public void defineMaket(Maket maket) {
         maket.setVertical(VerticalAlign.TOP);
         maket.setHorizontal(HorizontalAlign.RIGHT);
@@ -222,6 +207,7 @@ public class SpeedometerIndicator extends Indicator {
     }
 
     @Override
+    /* Properties in UI and JSON order. */
     public IProperty[] defineProperties() {
         return new IProperty[] {
                 mDistance, mSpeedScale,
@@ -232,6 +218,7 @@ public class SpeedometerIndicator extends Indicator {
     }
 
     @Override
+    /* The scale, colors and stroke width are moved to the "Appearance" group. */
     public void configureDisplay(DisplayConfig config) {
         config.set(mSpeedScale, PropertyGroup.APPEARANCE);
         config.set(mBgColor, PropertyGroup.APPEARANCE);
@@ -241,11 +228,8 @@ public class SpeedometerIndicator extends Indicator {
         config.set(mArrowStrokeWidth, PropertyGroup.APPEARANCE);
     }
 
-    /*
-     * Two built-in skins: night (dark) and racing (yellow-red).
-     * Each skin overrides colors through .skin(...).
-     */
     @Override
+    /* Two skins: night and racing. They do not change the text template or the stroke width. */
     public IndicatorSkin[] defineSkins() {
         return new IndicatorSkin[] {
                 IndicatorSkin.builder("night", localized(KEY + ".skin.night"))
@@ -265,53 +249,40 @@ public class SpeedometerIndicator extends Indicator {
         };
     }
 
-    /*
-     * Render: calculates arrow angle = speed/scale * 360 degrees, draws layers
-     * background -> tail-arc -> ticks -> numeric scale -> arrow -> text.
-     */
     @Override
+    /* Frame rendering: the dial is a square centered in the layer. */
     public void render(IndicatorContext indicatorContext) {
         SpeedometerContext ctx = (SpeedometerContext) indicatorContext;
         Graphics2D g = ctx.graphics;
 
-        /* The speedometer is square: take min(width,height) and center it in the layer. */
         int size = Math.min(ctx.width, ctx.height);
         int x = (ctx.width - size) / 2;
         int y = (ctx.height - size) / 2;
 
-        /* 1. Speedometer background. */
         ctx.bgSvg.render(g, x, y, size, size);
 
-        /*
-         * 2. Speed: UTC -> raw-time with preview clamp, atom.speed (mm/hour) -> km/h.
-         * If there is no atom, speed = 0; the speedometer is still drawn (arrow at zero).
-         */
+        /* Speed from the atom for the frame time; without an atom it stays 0. */
         double speedKmh = 0;
-        long rawTime = mDistance.convertToRawTime(ctx.player.time);
-        if (ctx.player.isPreview) {
-            rawTime = mDistance.clampToSensorRange(rawTime);
-        }
-        DistanceSensorAtom atom = mDistance.queryAtom(rawTime);
+        DistanceSensorAtom atom = ctx.distance.queryAtom();
         if (atom != null) {
             speedKmh = atom.speed / 1000.0;
         }
-        /* Arrow angle: 0..scale -> 0..360 degrees. Above scale: clamp to 360 (arrow at maximum). */
+        /* A full needle turn equals the scale maximum; above the maximum the angle does not grow. */
         int scale = Math.max(1, ctx.speedScale.value);
         double angleDeg = Math.min(speedKmh, scale) * 360.0 / scale;
 
-        /* 3. Arrow tail sector (semi-transparent fill from 12 o'clock to the current angle). */
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        /* Tail arc under the needle (needle fill color, alpha 112). */
         drawArrowTailArc(g, x, y, size, angleDeg, withAlpha(ctx.arrowFill.value, 112));
 
-        /* 4. Ticks and numeric scale (selected SVG for the current scale). */
         ctx.delimiterSvg.render(g, x, y, size, size);
         ctx.scaleSvg.render(g, x, y, size, size);
 
-        /* 5. Arrow with rotation = angleDeg. */
+        /* The needle, rotated by the angle. */
         ctx.arrowSvg.render(g, x, y, size, size, angleDeg);
 
-        /* 6. Numeric speed value in the center, by template. */
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        /* Number in the center: font scaled to the frame, centered using FontMetrics. */
         Font font = ctx.text.toFont(ctx.scale);
         g.setFont(font);
         g.setColor(ctx.text.color.value);
@@ -323,10 +294,7 @@ public class SpeedometerIndicator extends Indicator {
         g.drawString(text, tx, ty);
     }
 
-    /*
-     * Tail sector: arc from 12 o'clock (90 degrees) clockwise.
-     * Thickness and radius are proportional to layer size (base 200, as in SVG assets).
-     */
+    /* Arc from 12 o'clock clockwise by the needle angle. */
     private static void drawArrowTailArc(Graphics2D g, int x, int y, int size,
             double angleDeg, Color color) {
         if (angleDeg <= 0) {
@@ -349,15 +317,12 @@ public class SpeedometerIndicator extends Indicator {
         }
     }
 
-    /* Utility: copy of Color with new opacity (0..255). */
+    /* A copy of the color with a different alpha (0..255). */
     private static Color withAlpha(Color c, int alpha) {
         return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, alpha)));
     }
 
-    /*
-     * Numeric label template: only the "curr" variable.
-     * Default = "%.0f" (integer), float skin = "%.1f" (one decimal place).
-     */
+    /* Number template: one variable curr, format %.0f. */
     static class SpeedometerTextTemplateProperty extends TextTemplateProperty {
 
         private static final String KEY_PROPERTY = KEY + "." + NAME;
@@ -377,15 +342,17 @@ public class SpeedometerIndicator extends Indicator {
             };
         }
 
+        /* A variant with one decimal place (%.1f) is declared, but no skin uses it. */
         public IndicatorSkinTransfer skinFloat() {
             return skin(localized(KEY_PROPERTY_TEMPLATE + ".float"),
                     new Var[] { new Var("curr", "%.1f", localized(KEY_PROPERTY_VAR_CURR)) });
         }
     }
 
-    /* Context with snapshots of all properties and ready SVG contexts for rendering. */
+    /* Frame context: property snapshots and ready SVGs for rendering. */
     public class SpeedometerContext extends IndicatorContext {
 
+        public final DistanceSensorProperty.SensorContext distance;
         public final SpeedScale speedScale;
         public final FontColorProperty.FontColorContext text;
         public final ColorProperty.ColorContext arrowFill;
@@ -396,18 +363,19 @@ public class SpeedometerIndicator extends Indicator {
         public final SvgProperty.SvgContext scaleSvg;
         public final SvgProperty.SvgContext arrowSvg;
 
-        public SpeedometerContext(Player player, Canvas canvas) {
-            super(player, canvas);
-            speedScale = mSpeedScale.get();
-            text = mText.createContext();
-            arrowFill = mArrowFillColor.createContext();
-            template = getTemplate().createContext();
+        public SpeedometerContext(FrameContext frame) {
+            super(frame);
+            distance = mDistance.createContext(frame);
+            speedScale = mSpeedScale.get(frame);
+            text = mText.createContext(frame);
+            arrowFill = mArrowFillColor.createContext(frame);
+            template = getTemplate().createContext(frame);
 
-            bgSvg = mBgSvg.createContext();
-            delimiterSvg = mDelimiterSvg.createContext();
-            /* Numeric scale depends on the selected range: take the matching SVG. */
-            scaleSvg = scaleSvgFor(speedScale).createContext();
-            arrowSvg = mArrowSvg.createContext();
+            bgSvg = mBgSvg.createContext(frame);
+            delimiterSvg = mDelimiterSvg.createContext(frame);
+            /* The scale numbers are chosen by the current SpeedScale. */
+            scaleSvg = scaleSvgFor(speedScale).createContext(frame);
+            arrowSvg = mArrowSvg.createContext(frame);
         }
 
         private SvgProperty scaleSvgFor(SpeedScale scale) {
@@ -416,40 +384,61 @@ public class SpeedometerIndicator extends Indicator {
     }
 
     @Override
-    public IndicatorContext createContext(IndicatorContext.Player player, IndicatorContext.Canvas canvas) {
-        return new SpeedometerContext(player, canvas);
+    /* Frame context factory. */
+    public IndicatorContext createContext(FrameContext frame) {
+        return new SpeedometerContext(frame);
     }
 }
 ```
 
 ## Purpose
 
-`SpeedometerIndicator` is a classic circular speedometer with an arrow and a numeric value in the center. Speed comes from the distance sensor (the `speed` field, converted from mm/hour to km/h). The scale is chosen from four ready-made options: 40 / 80 / 160 / 320 km/h. The graphics are assembled from SVG parts with configurable colors; there are two built-in skins: `night` (dark) and `racing` (yellow-red racing).
+`SpeedometerIndicator` draws a circular speedometer: a dial with a scale, a needle, a "tail" arc from zero to the needle, and the speed number in the center. The speed is taken from the distance sensor. The scale maximum is chosen from four options: 40, 80, 160 or 320 km/h. There are two skins: `night` ("Night") and `racing` ("Racing").
 
-This is the reference "SVG-driven" Velitask indicator: most of the visual part is external SVG assets with dynamic bind bindings, while the Java code is responsible for drawing order, calculating the arrow angle, and overlaying text.
+This is an example of an indicator whose graphics are assembled from SVG files: the user's colors are substituted into the SVG through `bind(...)`, while the Java code is responsible for the rendering order, the needle angle and the number in the center. The SVG files are described on the [Resources](EN-Resources) page.
 
 ## How it works
 
-**Data.** Through [`DistanceSensorProperty`][javadoc-DistanceSensorProperty], it takes a [`DistanceSensorAtom`][javadoc-DistanceSensorAtom] for the current moment (UTC -> raw-time through `convertToRawTime`; in editor preview mode, `clampToSensorRange` additionally clamps time to the sensor range). The `atom.speed` field is stored in "mm/hour"; divide by `1000.0` to get km/h. Arrow angle = `min(speed, scale) / scale * 360 degrees`; above the scale, the arrow is fixed at the maximum.
+**Data.** `DistanceSensorProperty` (JSON key `Distance`) provides the object `ctx.distance` in the frame context. `render` calls `ctx.distance.queryAtom()` — the `DistanceSensorAtom` atom for the time of the current frame. The field `atom.speed` is divided by `1000.0` and treated as the speed in km/h. If there is no atom, the speed is zero, but the dial is still drawn. The needle angle is `min(speedKmh, scale) * 360 / scale`: a full turn corresponds to the scale maximum.
 
-**Settings.** Nine properties: speed source, scale choice (anonymous [`EnumArrayProperty`][javadoc-EnumArrayProperty] with four default values), [`FontColorProperty`][javadoc-FontColorProperty] for the number in the center, four [`ColorProperty`][javadoc-ColorProperty] instances (background, scale, arrow fill, arrow outline), [`DoubleProperty`][javadoc-DoubleProperty] for outline width, and [`TextTemplateProperty`][javadoc-TextTemplateProperty] for the numeric label. The persisted form of these settings is documented in [SpeedometerIndicator JSON](EN-SpeedometerIndicator-JSON). Graphics: five [`SvgProperty`][javadoc-SvgProperty] instances (`background`, `delimiter`, four `scale` variants, `arrow`); colors are bound through `.bind(selector, attr, property)`: runtime substitutes the current property value into the SVG node attribute during rendering.
+**Settings.** `defineProperties()` has nine properties in the order `Distance`, `speedScale`, `font`, `textTemplate`, `bgColor`, `scaleColor`, `arrowFillColor`, `arrowStrokeColor`, `arrowStrokeWidth`.
 
-**Drawing.** Layers are strictly ordered: background -> tail-arc -> delimiter -> scale numbers -> arrow -> text. Tail-arc is an `Arc2D.Float` from 12 o'clock by `angleDeg`, with thickness proportional to layer size. The `arrow.svg` is rendered with rotation = `angleDeg`. The numeric value is centered through `FontMetrics`.
+- `speedScale` — an anonymous `EnumArrayProperty<SpeedScale>`; the initial value is `SCALE_160` (index 2), the option labels are the numbers `40`, `80`, `160`, `320`.
+- `font` — a `FontColorProperty` with default settings (Dialog, plain, size 48, white); the font color is a nested `ColorProperty`.
+- `textTemplate` — a nested `SpeedometerTextTemplateProperty` (`TextTemplateProperty`) with one variable `curr`, format `%.0f`, template `{curr}`.
+- `bgColor`, `scaleColor`, `arrowFillColor`, `arrowStrokeColor` — four `ColorProperty` objects. Initial values: background `204, 204, 204` with alpha `51`, white scale, needle fill `204, 88, 84`, white stroke.
+- `arrowStrokeWidth` — an anonymous `DoubleProperty` with the initial value `2.5`.
 
-## Details and limitations
+The `SvgProperty` objects (`mBgSvg`, `mDelimiterSvg`, the four `mScaleSvgs`, `mArrowSvg`) are not part of `defineProperties()` and are not saved to JSON. The `bind(selector, attribute, property)` bindings: background — `.ring` (`fill`), ticks — `.tick-major` and `.tick-minor` (`stroke`), scale numbers — `.number` (`fill`), needle — `.arrow-body` (`fill`, `stroke` and `stroke-width`) and `.arrow-hub` (`fill` with the stroke color).
 
-- **Speed > selected scale**: the arrow stays at maximum (360 degrees), while the number in the center remains real. This is intentional: the user sees "off scale, real value N".
-- **Without an atom (`null`)**, the speedometer still draws an empty dial (arrow at zero, number "0"). It does not skip rendering, unlike text indicators.
-- **`atom.speed` in "mm/hour" format** requires `/ 1000.0` for km/h. This is a sensor-format detail, not the SDK.
-- **`mArrowStrokeWidth`** affects the arrow outline width in SVG, but **not the tail arc thickness** (it is calculated from layer size).
-- **`mScaleSvgs[]` is not reactive**: adding a new scale requires a new SVG, a new enum element, and a new array element.
-- **The `racing` skin uses bright yellow text** on a dark background, which may be less readable than `night`. If readability is needed, use `night`.
+In `configureDisplay()` the scale, the four colors and the stroke width are moved to the "Appearance" group; the sensor, font and template stay in the main group. `defineMaket()` sets the default placement: top-right corner, size 500 × 500, right and bottom margins of 50.
 
-[javadoc-DistanceSensorProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/DistanceSensorProperty.html
-[javadoc-DistanceSensorAtom]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/data/DistanceSensorAtom.html
-[javadoc-EnumArrayProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/EnumArrayProperty.html
-[javadoc-FontColorProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/FontColorProperty.html
-[javadoc-ColorProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/ColorProperty.html
-[javadoc-DoubleProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/DoubleProperty.html
-[javadoc-TextTemplateProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/TextTemplateProperty.html
-[javadoc-SvgProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/SvgProperty.html
+**Skins.** `defineSkins()` returns two skins; both change the font color, background color, scale color, and the needle fill and stroke; the skins do not change the text template or the stroke width.
+
+| Skin | Font color | Background | Scale | Needle fill | Needle stroke |
+|---|---|---|---|---|---|
+| `night` ("Night") | `170, 170, 170` | `17, 17, 17`, alpha `170` | `136, 136, 136` | `85, 43, 42` | `170, 170, 170` |
+| `racing` ("Racing") | `255, 255, 0` | `17, 17, 17`, alpha `204` | `255, 255, 0` | `255, 48, 48` | `255, 255, 0` |
+
+**Frame context.** `createContext(FrameContext frame)` creates a `SpeedometerContext`. The constructor calls `super(frame)`, the sensor and the properties create their context through `createContext(frame)`, and the scale is read through `mSpeedScale.get(frame)`. The needed SVG with the scale numbers is chosen by `speedScale.ordinal()`, so the order of `SpeedScale` and the order of `mScaleSvgs` must match.
+
+**Rendering.** The dial is a square with side `min(width, height)`, centered in the layer. The order:
+
+1. the background (`bgSvg`);
+2. the tail arc: `drawArrowTailArc` draws an `Arc2D` from 12 o'clock clockwise by the needle angle, in the needle fill color with alpha `112`; the arc thickness and radius are proportional to the dial size;
+3. the ticks (`delimiterSvg`);
+4. the scale numbers (`scaleSvg`);
+5. the needle (`arrowSvg`), rotated by the angle;
+6. the number: text from the template `makeText(speedKmh)`, the font scaled by `ctx.scale`, centered using `FontMetrics`.
+
+## Features and limitations
+
+- A speed above the scale maximum limits only the angle: the needle stays at the maximum, while the number in the center remains the real one.
+- Without an atom the indicator shows zero (the number by the template for `0`) and does not skip rendering.
+- The number in the center is always in km/h: the indicator has no unit selection.
+- The `skinFloat()` method in `SpeedometerTextTemplateProperty` is declared (format `%.1f`), but no skin connects it, so it is unavailable to the user.
+- The `arrowStrokeWidth` stroke width affects the needle stroke in the SVG, but not the tail arc: its thickness is calculated from the dial size.
+- The tail arc is painted in the needle fill color with a fixed transparency; there is no separate setting for the tail color. The file `arrow_tail.svg` is in the resources but is not used by the code.
+- The `SvgProperty` properties are not saved: the dial's appearance changes only through colors, scale and stroke width.
+- Adding a new scale requires three consistent edits: a `SpeedScale` element, a new SVG with the numbers, and an element of the `mScaleSvgs` array at the same position.
+- Renaming properties (`speedScale`, `bgColor`, etc.) breaks loading of saved projects: loading goes by names.

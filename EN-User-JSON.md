@@ -1,18 +1,18 @@
 # plugin-example indicator JSON templates
 
-[Home](Home) | [User documentation](EN-User)
+[Home](Home) | [User documentation](EN-User) | [Русский](RU-User-JSON)
 
-This section is for users who write Mixel JSON templates manually. It describes fields, values, and short working examples.
+This section is for a user who writes Mixel JSON templates by hand. For each indicator there is a full template and a description of every setting: fields, allowed values and default values.
 
-| Indicator | What JSON can configure |
+| Indicator | What can be configured in JSON |
 |---|---|
-| [Speedometer](EN-User-JSON-SpeedometerIndicator) | Placement, speed source, scale, text, font, colors, and needle stroke width. |
+| [Speedometer](EN-User-JSON-SpeedometerIndicator) | Speed source, scale, font, text template, colors and the needle stroke width. |
 
 ## How to read
 
-- Start with the page for the indicator you need.
+- Open the page of the indicator you need.
 - Take the full template.
-- Change only fields described in the settings section.
-- If a field depends on your project, first export a template from Velitask and copy the needed fragment.
+- Change only the fields described in the settings section.
+- An empty object `{}` for a setting means the default value; it is stated in the description of that setting.
 
-For a non-JSON indicator description, use [plugin-example indicators](EN-User).
+For the regular description of indicators without JSON, use the [plugin-example indicators](EN-User) section.

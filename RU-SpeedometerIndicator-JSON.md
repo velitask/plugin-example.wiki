@@ -4,266 +4,178 @@
 
 ## Назначение
 
-Эта страница описывает JSON, который Velitask сохраняет для индикатора `SpeedometerIndicator` из `plugin-example`. Сам класс индикатора не пишет JSON напрямую: он объявляет свойства в `defineProperties()`, а сохранение выполняют runtime-слои и SDK-свойства.
+Страница описывает сохранённый (persisted) формат индикатора `speedometer` в проекте, Mixel и шаблонах. Сам класс индикатора JSON не пишет: он объявляет свойства в `defineProperties()`, а сохранением занимаются слой индикатора и SDK-свойства. Пользовательскую инструкцию по ручной правке шаблона см. на странице [Спидометр JSON](RU-User-JSON-SpeedometerIndicator).
 
-Документ нужен автору плагина, который хочет понимать сохранённый проект, шаблон Mixel'а или `.vttp`-файл: где лежит размещение слоя, где лежат настройки спидометра, какие ключи нельзя переименовывать без миграции.
+Страница нужна автору плагина, который хочет понимать сохранённый проект или шаблон: где лежит размещение слоя, где лежат настройки спидометра и какие ключи нельзя переименовывать без миграции.
 
 ## Два режима сохранения
 
-У индикаторного слоя есть два режима сериализации:
+Слой индикатора сохраняется в двух режимах:
 
-| Режим | Как вызывается | Что сохраняется |
-|---|---|---|
-| Реальное состояние Mixel'а | `toJSON(false)` | Фактические `size` и `positionInParent`, текущие значения `properties`. |
-| Состояние шаблона | `toJSON(true)` | `maket` для будущего размещения в другом Mixel'е, текущие значения `properties`. |
+- `toJSON(false)` — реальное состояние Mixel: сенсор записывается как `sourceId` и `sensorId`, у слоя есть `size` и `positionInParent`.
+- `toJSON(true)` — состояние шаблона: у сенсора ключи `sourceId` и `sensorId` не пишутся (объект пустой), вместо `size` и `positionInParent` записывается `maket`. При загрузке шаблона для свойства `Distance` автоматически подбирается подходящий сенсор проекта.
 
-В реальном состоянии JSON должен восстановить слой так, как он стоял в проекте. В шаблоне JSON должен быть переносимым: размещение рассчитывается заново, а привязка к сенсору может быть автоматически подобрана при вставке.
+Остальные свойства (`speedScale`, `font`, `textTemplate`, цвета, толщина обводки) в обоих режимах записываются одинаково.
 
 ## Общая обёртка индикатора
 
-JSON конкретного индикатора обычно является payload-объектом слоя. Внешний контейнер может выглядеть так:
+Имя слоя строится из идентификатора плагина и имени индикатора:
 
 ```json
 {
-  "name": "speedometer",
+  "name": "com.velitask.plugin.example.speedometer",
   "data": {
-    "size": { "...": "..." },
-    "positionInParent": { "...": "..." },
     "properties": {}
   }
 }
 ```
 
-Страница ниже описывает внутренний объект `data`. Внешнее поле `name` должно совпадать со стабильным `SpeedometerIndicator.NAME`, то есть со строкой `speedometer`.
+Стабильные части имени:
 
-Внутри `data` runtime использует такие ключи:
+| Часть | Значение |
+|---|---|
+| Идентификатор плагина (`Plagin.UID`) | `com.velitask.plugin.example` |
+| Имя индикатора (`SpeedometerIndicator.NAME`) | `speedometer` |
 
-| Поле | Режим | Значение |
-|---|---|---|
-| `size` | Реальное состояние | Абсолютный размер слоя в текущем Mixel'е. |
-| `positionInParent` | Реальное состояние | Абсолютная позиция слоя внутри родительского слоя. |
-| `maket` | Шаблон | Правило размещения слоя при добавлении из шаблона. |
-| `properties` | Оба режима | Настройки SDK-индикатора. Для `SpeedometerIndicator` это сенсор скорости, шкала, шрифт, цвета, шаблон текста и толщина обводки стрелки. |
+Кроме `properties` в `data` лежат общие поля слоя (видимость, прозрачность, вложенные слои и др.); они не относятся к индикатору и здесь не описываются.
 
 ## Реальное состояние микселя
 
-Реальное состояние создаётся при `hasTemplate=false`.
-
-Что делает runtime:
-
-- `Unit.toJSON(false)` записывает `size` и `positionInParent`;
-- `IndicatorLayer.toJSON(false)` добавляет объект `properties`;
-- каждое SDK-свойство пишет свой payload через `Property.toJSON()`;
-- `DistanceSensorProperty` сохраняет конкретные `sourceId` и `sensorId`;
-
-Сокращённая форма:
+В реальном Mixel у слоя есть `size` и `positionInParent`; точная форма их `State`-полей определяется текущим runtime, поэтому ниже она показана сокращённо. Сенсор хранит идентификаторы источника и сенсора проекта.
 
 ```json
 {
-  "size": { "...": "абсолютный размер слоя" },
-  "positionInParent": { "...": "абсолютная позиция слоя" },
-  "properties": {
-    "Distance": {
-      "sourceId": { "...": "id источника" },
-      "sensorId": { "...": "id сенсора" }
-    },
-    "speedScale": { "...": "выбранный индекс шкалы" },
-    "font": {
-      "...": "поля FontProperty",
-      "color": {
-        "r": 255,
-        "g": 255,
-        "b": 255,
-        "a": 255
-      }
-    },
-    "textTemplate": {
-      "template": "{curr}",
-      "vars": {
-        "curr": "%.0f"
-      }
-    },
-    "bgColor": {
-      "r": 204,
-      "g": 204,
-      "b": 204,
-      "a": 51
-    },
-    "scaleColor": {
-      "r": 255,
-      "g": 255,
-      "b": 255,
-      "a": 255
-    },
-    "arrowFillColor": {
-      "r": 204,
-      "g": 88,
-      "b": 84,
-      "a": 255
-    },
-    "arrowStrokeColor": {
-      "r": 255,
-      "g": 255,
-      "b": 255,
-      "a": 255
-    },
-    "arrowStrokeWidth": {
-      "...": 2.5
+  "name": "com.velitask.plugin.example.speedometer",
+  "data": {
+    "size": { "...": "layer size state" },
+    "positionInParent": { "...": "layer position state" },
+    "properties": {
+      "Distance": {
+        "sourceId": { "value": 1 },
+        "sensorId": { "value": 2 }
+      },
+      "speedScale": { "value": 2 },
+      "font": {
+        "name": "Dialog",
+        "style": 0,
+        "size": 48,
+        "color": { "r": 255, "g": 255, "b": 255, "a": 255 }
+      },
+      "textTemplate": {
+        "template": "{curr}",
+        "vars": { "curr": "%.0f" }
+      },
+      "bgColor": { "r": 204, "g": 204, "b": 204, "a": 51 },
+      "scaleColor": { "r": 255, "g": 255, "b": 255, "a": 255 },
+      "arrowFillColor": { "r": 204, "g": 88, "b": 84, "a": 255 },
+      "arrowStrokeColor": { "r": 255, "g": 255, "b": 255, "a": 255 },
+      "arrowStrokeWidth": {}
     }
   }
 }
 ```
 
-Пример выше намеренно сокращён в местах, где точная форма зависит от базовых `State`-классов (`size`, `positionInParent`, `sourceId`, `sensorId`, числовые и enum-состояния). При правке этих частей лучше получить JSON из runtime, а не переписывать форму вручную.
+Числа `sourceId` и `sensorId` в примере условные. Точную форму `State`-полей берите из текущего runtime.
 
 ## Состояние шаблона
 
-Состояние шаблона создаётся при `hasTemplate=true`.
-
-Что делает runtime:
-
-- если у слоя есть parent, `Unit.toJSON(true)` вместо `size` и `positionInParent` пишет `maket`;
-- если у слоя уже есть выбранный `LayerMaket`, сохраняется его preset;
-- если выбранного `LayerMaket` нет, runtime захватывает пропорциональный макет;
-- `IndicatorLayer.toJSON(true)` всё равно сохраняет `properties`;
-- при загрузке шаблона `IndicatorLayer.fromJSON(..., true)` перед чтением `properties` применяет автоматический выбор источника для всех `SensorProperty`;
-- затем `properties` читаются по именам свойств.
-
-`maket` поддерживает три preset-режима:
-
-| `maket.preset` | JSON | Поведение |
-|---|---|---|
-| `auto` | `{ "preset": "auto" }` | Применяет default-параметры слоя. Для `SpeedometerIndicator` это `defineMaket()`. |
-| `fill` | `{ "preset": "fill" }` | Растягивает слой на весь parent. |
-| `proportional` | `{ "preset": "proportional", "x": 0.5, "y": 0.1, "w": 0.25, "h": 0.25 }` | Хранит доли от размера parent: позиция `x/y` и размер `w/h`. |
-
-Для `SpeedometerIndicator` первичный auto-макет задаётся в `defineMaket()`:
-
-- вертикальное выравнивание: `TOP`;
-- горизонтальное выравнивание: `RIGHT`;
-- отступы справа и сверху: `50`, `50`;
-- размер слоя: `500 x 500`.
-
-Если шаблон экспортирован из уже размещённого слоя, итоговый JSON может содержать не `auto`, а захваченный `proportional` с отношениями к размеру parent.
-
-Сокращённая форма шаблона:
+В шаблоне вместо `size` и `positionInParent` пишется `maket` (при записи шаблона слоя с родителем — предустановка `proportional` с долями `x`, `y`, `w`, `h`; при чтении допускаются также `auto` и `fill`). Свойство `Distance` пустое. Значения остальных свойств — начальные значения из кода.
 
 ```json
 {
-  "maket": {
-    "preset": "proportional",
-    "x": 0.65,
-    "y": 0.05,
-    "w": 0.30,
-    "h": 0.30
-  },
-  "properties": {
-    "Distance": {
-      "sourceId": { "...": "может быть переопределён при вставке шаблона" },
-      "sensorId": { "...": "может быть переопределён при вставке шаблона" }
-    },
-    "speedScale": { "...": "выбранная шкала" },
-    "font": { "...": "шрифт и цвет текста" },
-    "textTemplate": {
-      "template": "{curr}",
-      "vars": {
-        "curr": "%.0f"
-      }
+  "name": "com.velitask.plugin.example.speedometer",
+  "data": {
+    "maket": { "preset": "auto" },
+    "properties": {
+      "Distance": {},
+      "speedScale": { "value": 2 },
+      "font": {
+        "name": "Dialog",
+        "style": 0,
+        "size": 48,
+        "color": { "r": 255, "g": 255, "b": 255, "a": 255 }
+      },
+      "textTemplate": {
+        "template": "{curr}",
+        "vars": { "curr": "%.0f" }
+      },
+      "bgColor": { "r": 204, "g": 204, "b": 204, "a": 51 },
+      "scaleColor": { "r": 255, "g": 255, "b": 255, "a": 255 },
+      "arrowFillColor": { "r": 204, "g": 88, "b": 84, "a": 255 },
+      "arrowStrokeColor": { "r": 255, "g": 255, "b": 255, "a": 255 },
+      "arrowStrokeWidth": {}
     }
   }
 }
 ```
+
+Нетронутое свойство может быть записано пустым объектом: у `arrowStrokeWidth` нет сохранённого `value`, а `getDefault()` возвращает `2.5`, поэтому объект пустой; при чтении отсутствие ключа даёт то же значение `2.5`. Пустой объект у `Distance` означает «сенсор не выбран».
 
 ## Свойства
 
-Все свойства находятся внутри `properties`. Ключ объекта равен `Property.getName()`, поэтому эти строки являются частью формата сохранения.
+Порядок строк совпадает с `defineProperties()`.
 
-| JSON key | Java property | Тип | Значение и default |
-|---|---|---|---|
-| `Distance` | `mDistance` | [`DistanceSensorProperty`][javadoc-DistanceSensorProperty] | Источник скорости. Сохраняет `sourceId` и `sensorId`. Default-привязка появляется только после выбора источника или автоподбора в шаблоне. |
-| `speedScale` | `mSpeedScale` | [`EnumArrayProperty`][javadoc-EnumArrayProperty]`<SpeedScale>` | Диапазон шкалы: 40, 80, 160 или 320 km/h. Default в коде: `SCALE_160`. |
-| `font` | `mText` | [`FontColorProperty`][javadoc-FontColorProperty] | Шрифт и цвет числа в центре. Default SDK-шрифта задаётся `FontProperty`, цвет лежит во вложенном `color`. |
-| `textTemplate` | `mTemplate` | [`TextTemplateProperty`][javadoc-TextTemplateProperty] | Текст в центре спидометра. Default template из локализации: `{curr}`, переменная `curr` форматируется как `%.0f`. |
-| `bgColor` | `mBgColor` | [`ColorProperty`][javadoc-ColorProperty] | Цвет фонового круга. Default: `rgba(204, 204, 204, 51)`. |
-| `scaleColor` | `mScaleColor` | [`ColorProperty`][javadoc-ColorProperty] | Цвет делителей и числовой шкалы. Default: белый `rgba(255, 255, 255, 255)`. |
-| `arrowFillColor` | `mArrowFillColor` | [`ColorProperty`][javadoc-ColorProperty] | Цвет заливки стрелки. Default: `rgba(204, 88, 84, 255)`. |
-| `arrowStrokeColor` | `mArrowStrokeColor` | [`ColorProperty`][javadoc-ColorProperty] | Цвет обводки стрелки и центральной втулки. Default: белый `rgba(255, 255, 255, 255)`. |
-| `arrowStrokeWidth` | `mArrowStrokeWidth` | [`DoubleProperty`][javadoc-DoubleProperty] | Толщина SVG-обводки стрелки. Default: `2.5`. |
+| JSON key | Java property | SDK type | Пользовательский смысл | Default |
+|---|---|---|---|---|
+| `Distance` | `mDistance` | `DistanceSensorProperty` | Сенсор дистанции, из атома которого берётся скорость. | Пустой выбор: `{}` в шаблоне. |
+| `speedScale` | `mSpeedScale` | `EnumArrayProperty<SpeedScale>` | Максимум шкалы. | `{"value":2}` (160 км/ч). |
+| `font` | `mText` | `FontColorProperty` | Шрифт и цвет числа в центре. | Dialog, обычный, 48, белый. |
+| `textTemplate` | `mTemplate` | `SpeedometerTextTemplateProperty` (`TextTemplateProperty`) | Шаблон числа в центре. | `{curr}`, формат `%.0f`. |
+| `bgColor` | `mBgColor` | `ColorProperty` | Цвет круглого фона. | `204, 204, 204, 51`. |
+| `scaleColor` | `mScaleColor` | `ColorProperty` | Цвет делений и чисел шкалы. | `255, 255, 255, 255`. |
+| `arrowFillColor` | `mArrowFillColor` | `ColorProperty` | Заливка стрелки. | `204, 88, 84, 255`. |
+| `arrowStrokeColor` | `mArrowStrokeColor` | `ColorProperty` | Обводка стрелки и центральной точки. | `255, 255, 255, 255`. |
+| `arrowStrokeWidth` | `mArrowStrokeWidth` | `DoubleProperty` | Толщина обводки стрелки. | `2.5`; в шаблоне `{}`. |
 
-Практические правила:
+Форматы значений:
 
-- `Distance` в шаблоне не стоит считать жёсткой привязкой: при вставке шаблона runtime сначала пробует подобрать подходящий sensor автоматически.
-- `speedScale` сохраняется как состояние `EnumArrayProperty`; пользовательский смысл — выбранный элемент enum, а не число шкалы само по себе.
-- `font` является составным свойством: данные шрифта и цвет текста сохраняются вместе.
-- `textTemplate` использует имена переменных. Для спидометра есть только переменная `curr`.
-- Цвета пишутся через каналы `r`, `g`, `b`, `a`.
+- `Distance` — `sourceId` и `sensorId`, каждое вида `{"value": <long>}`; в шаблоне объект пустой.
+- `speedScale` — индекс варианта `SpeedScale`.
+
+| `value` | Шкала |
+|---|---|
+| `0` | 40 км/ч |
+| `1` | 80 км/ч |
+| `2` | 160 км/ч |
+| `3` | 320 км/ч |
+
+- `font` — плоский объект: `name` (строка), `style` (`0` обычный, `1` жирный, `2` курсив), `size` (целое 1–999) и `color` (`r`, `g`, `b`, `a` в диапазоне 0–255).
+- `textTemplate` — `template` (строка) и `vars` (формат каждой переменной). Переменная одна: `curr`.
+- Цветовые свойства — плоский объект `r`, `g`, `b`, `a` (0–255); у `bgColor` по умолчанию `a` = `51`.
+- `arrowStrokeWidth` — объект `{"value": число}`; пустой объект означает значение по умолчанию.
+
+Скины `night` и `racing` переписывают свойства `font` (только цвет), `bgColor`, `scaleColor`, `arrowFillColor` и `arrowStrokeColor`; шаблон текста и толщину обводки они не меняют.
 
 ## Примеры
 
-### Реальное состояние
+Значения скина `night`, записанные как состояние свойств:
 
 ```json
 {
-  "size": { "...": "реальный размер" },
-  "positionInParent": { "...": "реальная позиция" },
-  "properties": {
-    "Distance": {
-      "sourceId": { "...": "source id state" },
-      "sensorId": { "...": "sensor id state" }
-    },
-    "speedScale": { "...": "SCALE_160 или другой выбранный индекс" },
-    "textTemplate": {
-      "template": "{curr}",
-      "vars": {
-        "curr": "%.0f"
-      }
-    },
-    "bgColor": {
-      "r": 204,
-      "g": 204,
-      "b": 204,
-      "a": 51
-    }
-  }
+  "font": { "name": "Dialog", "style": 0, "size": 48, "color": { "r": 170, "g": 170, "b": 170, "a": 255 } },
+  "bgColor": { "r": 17, "g": 17, "b": 17, "a": 170 },
+  "scaleColor": { "r": 136, "g": 136, "b": 136, "a": 255 },
+  "arrowFillColor": { "r": 85, "g": 43, "b": 42, "a": 255 },
+  "arrowStrokeColor": { "r": 170, "g": 170, "b": 170, "a": 255 }
 }
 ```
 
-### Шаблон
+Значения скина `racing`:
 
 ```json
 {
-  "maket": {
-    "preset": "auto"
-  },
-  "properties": {
-    "Distance": {
-      "sourceId": { "...": "может быть заменён автоподбором" },
-      "sensorId": { "...": "может быть заменён автоподбором" }
-    },
-    "speedScale": { "...": "SCALE_160 или другой выбранный индекс" },
-    "arrowStrokeWidth": {
-      "...": 2.5
-    }
-  }
+  "font": { "name": "Dialog", "style": 0, "size": 48, "color": { "r": 255, "g": 255, "b": 0, "a": 255 } },
+  "bgColor": { "r": 17, "g": 17, "b": 17, "a": 204 },
+  "scaleColor": { "r": 255, "g": 255, "b": 0, "a": 255 },
+  "arrowFillColor": { "r": 255, "g": 48, "b": 48, "a": 255 },
+  "arrowStrokeColor": { "r": 255, "g": 255, "b": 0, "a": 255 }
 }
 ```
-
-Эти примеры показывают форму и смысл ключей. Для тестов миграций или точной документации низкоуровневых state-полей используйте JSON, полученный из текущего runtime.
 
 ## Совместимость
 
-Стабильность JSON зависит от стабильности идентификаторов:
-
-- `Plagin.UID` должен оставаться стабильным: сохранённые проекты ссылаются на плагин.
-- `SpeedometerIndicator.NAME` и `getName()` должны оставаться `speedometer`: сохранённые indicator layers ссылаются на это имя.
-- `Property.getName()` для каждого свойства должен оставаться стабильным: это ключи внутри `properties`.
-- Переименование `speedScale`, `bgColor`, `textTemplate` и других property-ключей без миграции приведёт к тому, что старые настройки не будут применены.
-- Удаление property безопаснее только визуально: JSON всё ещё может содержать старый ключ, но новый код его не прочитает.
-- Порядок свойств в `defineProperties()` менее опасен, чем переименование. Загрузка идёт по именам и через `PropertyBindings.topoSort()`, чтобы сначала применить источники, а затем зависимые свойства.
-
-[javadoc-DistanceSensorProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/DistanceSensorProperty.html
-[javadoc-EnumArrayProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/EnumArrayProperty.html
-[javadoc-FontColorProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/FontColorProperty.html
-[javadoc-TextTemplateProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/TextTemplateProperty.html
-[javadoc-ColorProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/ColorProperty.html
-[javadoc-DoubleProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/DoubleProperty.html
+- `Plagin.UID` (`com.velitask.plugin.example`) нельзя менять без миграции сохранённых проектов.
+- `Indicator.getName()` (`speedometer`) нельзя менять без миграции.
+- Имена свойств (`Distance`, `speedScale`, `font`, `textTemplate`, `bgColor`, `scaleColor`, `arrowFillColor`, `arrowStrokeColor`, `arrowStrokeWidth`) нельзя переименовывать без миграции: загрузка идёт по именам.
+- Порядок элементов `SpeedScale` задаёт значение `speedScale.value`: перестановка или вставка в середину меняет смысл уже сохранённых проектов.
+- Переименование свойства опаснее смены порядка: порядок влияет в основном на интерфейс, а загрузка состояния идёт по именам.

@@ -1,14 +1,15 @@
 # SpeedometerIndicator
 
-[Вверх](RU-Developer) | [Предыдущий](RU-Plagin) | [JSON](RU-SpeedometerIndicator-JSON) | [English](EN-SpeedometerIndicator)
+[Вверх](RU-Developer) | [Предыдущий](RU-Plagin) | [English](EN-SpeedometerIndicator)
 
 ## Полный исходник с краткими пояснениями
 
-Ниже приведён полный исходник класса в документационном виде. Комментарии внутри блока объясняют назначение частей класса, но в рабочем файле [SpeedometerIndicator.java](https://github.com/velitask/plugin-example/blob/main/src/main/java/com/velitask/plugin/example/SpeedometerIndicator.java) они не хранятся: production-код остаётся чистым, а пояснения живут в wiki.
+Ниже приведён полный исходник класса в документационном виде. Комментарии внутри блока объясняют назначение частей класса, но в рабочем файле [SpeedometerIndicator.java](https://github.com/velitask/plugin-example/blob/main/src/main/java/com/velitask/plugin/example/SpeedometerIndicator.java) они не хранятся: production-код остаётся чистым, а пояснения живут в wiki. Формат сохранения индикатора описан на странице [SpeedometerIndicator JSON](RU-SpeedometerIndicator-JSON).
 
 ```java
 package com.velitask.plugin.example;
 
+import com.velitask.sdk.FrameContext;
 import com.velitask.sdk.Indicator;
 import com.velitask.sdk.IndicatorContext;
 import com.velitask.sdk.IndicatorSkin;
@@ -36,26 +37,19 @@ import org.abricos.core.state.maket.HorizontalAlign;
 import org.abricos.core.state.maket.Maket;
 import org.abricos.core.state.maket.VerticalAlign;
 
-/*
- * Круговой спидометр с SVG-рендерингом, привязкой к сенсору скорости,
- * настраиваемыми цветами фона / шкалы / стрелки, выбором диапазона
- * (40 / 80 / 160 / 320 km/h) и текстовым шаблоном с скин-пресетами.
- */
+/* Круговой спидометр: стрелка, шкала и число скорости в центре. */
 public class SpeedometerIndicator extends Indicator {
 
-    /* Стабильное техническое имя индикатора. SDK использует его как идентификатор типа. */
+    /* Имя индикатора в JSON слоя. Менять без миграции нельзя. */
     public static final String NAME = "speedometer";
 
-    /* Базовый ключ локализации. Plagin.KEY_INDICATOR + ".speedometer". */
+    /* Префикс ключей локализации: PluginExample.Indicator.speedometer. */
     private static final String KEY = Plagin.KEY_INDICATOR + "." + NAME;
 
-    /* Источник данных скорости. atom.speed (мм/час) переводится в км/ч в render(). */
+    /* Сенсор дистанции (JSON-ключ Distance): из его атома берётся скорость. */
     private final DistanceSensorProperty mDistance = new DistanceSensorProperty();
 
-    /*
-     * Доступные диапазоны спидометра. Значение enum = максимум km/h
-     * при котором стрелка делает полный оборот.
-     */
+    /* Варианты максимума шкалы; порядок задаёт сохранённый индекс speedScale. */
     public static enum SpeedScale {
         SCALE_40(40),
         SCALE_80(80),
@@ -69,11 +63,8 @@ public class SpeedometerIndicator extends Indicator {
         }
     }
 
-    /*
-     * Anonymous EnumArrayProperty с дефолтом SCALE_160 и числовыми
-     * подписями (40, 80, 160, 320) — без локализации, числа сами по себе.
-     */
     private static final String SPEED_SCALE = "speedScale";
+    /* Выбор шкалы, по умолчанию 160 (индекс 2). Подписи вариантов: 40, 80, 160, 320. */
     private final EnumArrayProperty<SpeedScale> mSpeedScale = new EnumArrayProperty<>(SpeedScale.class) {
         {
             set(SpeedScale.SCALE_160);
@@ -100,38 +91,38 @@ public class SpeedometerIndicator extends Indicator {
         }
     };
 
-    /* Шрифт + цвет числового значения скорости в центре спидометра. */
+    /* Шрифт и цвет числа в центре (JSON-ключ font). */
     private final FontColorProperty mText = new FontColorProperty();
 
-    /* Цвет фонового круга. Полупрозрачный серый по умолчанию. */
     private static final String BG_COLOR = "bgColor";
+    /* Цвет фона: серый, прозрачность 51 из 255. */
     private final ColorProperty mBgColor = new ColorProperty(
             new Color(204, 204, 204, 51),
             BG_COLOR,
             localized(KEY + "." + BG_COLOR + ".title"));
 
-    /* Цвет делителей и числовой шкалы. Белый по умолчанию. */
     private static final String SCALE_COLOR = "scaleColor";
+    /* Цвет делений и чисел шкалы. */
     private final ColorProperty mScaleColor = new ColorProperty(
             Color.WHITE,
             SCALE_COLOR,
             localized(KEY + "." + SCALE_COLOR + ".title"));
 
-    /* Цвет заливки стрелки. Тёплый красный по умолчанию. */
     private static final String ARROW_FILL_COLOR = "arrowFillColor";
+    /* Заливка стрелки; она же с прозрачностью 112 из 255 красит дугу-хвост. */
     private final ColorProperty mArrowFillColor = new ColorProperty(
             new Color(0xcc, 0x58, 0x54),
             ARROW_FILL_COLOR,
             localized(KEY + "." + ARROW_FILL_COLOR + ".title"));
 
-    /* Цвет обводки стрелки и центральной втулки. Белый по умолчанию. */
     private static final String ARROW_STROKE_COLOR = "arrowStrokeColor";
+    /* Обводка стрелки и цвет центральной точки. */
     private final ColorProperty mArrowStrokeColor = new ColorProperty(
             Color.WHITE,
             ARROW_STROKE_COLOR,
             localized(KEY + "." + ARROW_STROKE_COLOR + ".title"));
 
-    /* Толщина обводки стрелки в SVG. По умолчанию 2.5 px. */
+    /* Толщина обводки стрелки; значение по умолчанию 2.5. */
     private final DoubleProperty mArrowStrokeWidth = new DoubleProperty() {
         @Override
         public String getName() {
@@ -149,21 +140,19 @@ public class SpeedometerIndicator extends Indicator {
         }
     };
 
-    /* Шаблон текста значения скорости. Default = "%.0f", скин float = "%.1f". */
+    /* Шаблон числа в центре (JSON-ключ textTemplate). */
     private final SpeedometerTextTemplateProperty mTemplate = new SpeedometerTextTemplateProperty();
 
     private TextTemplateProperty getTemplate() {
         return mTemplate;
     }
 
-    /* Базовая папка SVG-ассетов в classpath ресурсов. */
+    /*
+     * SVG-части циферблата. Они не входят в defineProperties() и в JSON не сохраняются;
+     * bind подставляет значение свойства в атрибут SVG-элемента с данным CSS-классом.
+     */
     private static final String SVG_PATH = "svg/speedometer/";
 
-    /*
-     * SVG-ассеты с биндингом свойств к селекторам внутри SVG.
-     * .bind(selector, attr, property) — runtime подменяет атрибут DOM-узла
-     * текущим значением property при каждом рендере.
-     */
     private final SvgProperty mBgSvg = new SvgProperty("BgSvg", SVG_PATH + "background.svg")
             .bind(".ring", "fill", mBgColor);
 
@@ -171,10 +160,7 @@ public class SpeedometerIndicator extends Indicator {
             .bind(".tick-major", "stroke", mScaleColor)
             .bind(".tick-minor", "stroke", mScaleColor);
 
-    /*
-     * Четыре варианта числовой шкалы — по одному на SpeedScale.
-     * Render выбирает нужный SVG по ordinal текущей scale.
-     */
+    /* Четыре варианта цифр шкалы; индекс совпадает с порядком SpeedScale. */
     private final SvgProperty[] mScaleSvgs = new SvgProperty[] {
             new SvgProperty("scale40", SVG_PATH + "numeric_40.svg")
                     .bind(".number", "fill", mScaleColor),
@@ -185,7 +171,6 @@ public class SpeedometerIndicator extends Indicator {
             new SvgProperty("scale320", SVG_PATH + "numeric_320.svg")
                     .bind(".number", "fill", mScaleColor), };
 
-    /* Стрелка с биндом fill/stroke/stroke-width на пользовательские свойства. */
     private final SvgProperty mArrowSvg = new SvgProperty("ArrowSvg", SVG_PATH + "arrow.svg")
             .bind(".arrow-body", "fill", mArrowFillColor)
             .bind(".arrow-body", "stroke", mArrowStrokeColor)
@@ -212,8 +197,8 @@ public class SpeedometerIndicator extends Indicator {
         return localized(KEY + ".tags");
     }
 
-    /* Стартовый макет: верх-справа, отступы 50/50, размер 500x500 (квадрат). */
     @Override
+    /* Размещение по умолчанию: правый верхний угол, 500x500, отступы справа и снизу по 50. */
     public void defineMaket(Maket maket) {
         maket.setVertical(VerticalAlign.TOP);
         maket.setHorizontal(HorizontalAlign.RIGHT);
@@ -222,6 +207,7 @@ public class SpeedometerIndicator extends Indicator {
     }
 
     @Override
+    /* Свойства в порядке интерфейса и JSON. */
     public IProperty[] defineProperties() {
         return new IProperty[] {
                 mDistance, mSpeedScale,
@@ -232,6 +218,7 @@ public class SpeedometerIndicator extends Indicator {
     }
 
     @Override
+    /* Шкала, цвета и толщина обводки выносятся в группу «Внешний вид». */
     public void configureDisplay(DisplayConfig config) {
         config.set(mSpeedScale, PropertyGroup.APPEARANCE);
         config.set(mBgColor, PropertyGroup.APPEARANCE);
@@ -241,11 +228,8 @@ public class SpeedometerIndicator extends Indicator {
         config.set(mArrowStrokeWidth, PropertyGroup.APPEARANCE);
     }
 
-    /*
-     * Два встроенных скина: night (тёмный) и racing (жёлто-красный).
-     * Каждый skin переопределяет цвета через .skin(...).
-     */
     @Override
+    /* Два скина: night и racing. Шаблон текста и толщину обводки они не меняют. */
     public IndicatorSkin[] defineSkins() {
         return new IndicatorSkin[] {
                 IndicatorSkin.builder("night", localized(KEY + ".skin.night"))
@@ -265,53 +249,40 @@ public class SpeedometerIndicator extends Indicator {
         };
     }
 
-    /*
-     * Render: вычисляет угол стрелки = speed/scale × 360°, рисует слои
-     * background → tail-arc → ticks → numeric scale → arrow → text.
-     */
     @Override
+    /* Рисование кадра: циферблат — квадрат по центру слоя. */
     public void render(IndicatorContext indicatorContext) {
         SpeedometerContext ctx = (SpeedometerContext) indicatorContext;
         Graphics2D g = ctx.graphics;
 
-        /* Спидометр квадратный — берём min(width,height) и центрируем в слое. */
         int size = Math.min(ctx.width, ctx.height);
         int x = (ctx.width - size) / 2;
         int y = (ctx.height - size) / 2;
 
-        /* 1. Фон спидометра. */
         ctx.bgSvg.render(g, x, y, size, size);
 
-        /*
-         * 2. Скорость: UTC → raw-time с preview-clamp, atom.speed (мм/час) → km/h.
-         * Если атома нет — speed = 0, спидометр всё равно рисуется (стрелка на нуле).
-         */
+        /* Скорость из атома на время кадра; без атома остаётся 0. */
         double speedKmh = 0;
-        long rawTime = mDistance.convertToRawTime(ctx.player.time);
-        if (ctx.player.isPreview) {
-            rawTime = mDistance.clampToSensorRange(rawTime);
-        }
-        DistanceSensorAtom atom = mDistance.queryAtom(rawTime);
+        DistanceSensorAtom atom = ctx.distance.queryAtom();
         if (atom != null) {
             speedKmh = atom.speed / 1000.0;
         }
-        /* Угол стрелки: 0..scale → 0..360°. Выше scale — зажим до 360 (стрелка на максимуме). */
+        /* Полный оборот стрелки равен максимуму шкалы; выше максимума угол не растёт. */
         int scale = Math.max(1, ctx.speedScale.value);
         double angleDeg = Math.min(speedKmh, scale) * 360.0 / scale;
 
-        /* 3. Сектор-хвост стрелки (полупрозрачная заливка от 12 часов до текущего угла). */
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        /* Дуга-хвост под стрелкой (цвет заливки стрелки, прозрачность 112). */
         drawArrowTailArc(g, x, y, size, angleDeg, withAlpha(ctx.arrowFill.value, 112));
 
-        /* 4. Делители + числовая шкала (выбранный SVG для текущего scale). */
         ctx.delimiterSvg.render(g, x, y, size, size);
         ctx.scaleSvg.render(g, x, y, size, size);
 
-        /* 5. Стрелка с rotation = angleDeg. */
+        /* Стрелка, повёрнутая на угол. */
         ctx.arrowSvg.render(g, x, y, size, size, angleDeg);
 
-        /* 6. Числовое значение скорости в центре, по template. */
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        /* Число в центре: шрифт с учётом масштаба кадра, центрирование по FontMetrics. */
         Font font = ctx.text.toFont(ctx.scale);
         g.setFont(font);
         g.setColor(ctx.text.color.value);
@@ -323,10 +294,7 @@ public class SpeedometerIndicator extends Indicator {
         g.drawString(text, tx, ty);
     }
 
-    /*
-     * Сектор-хвост: дуга от 12 часов (90°) по часовой стрелке.
-     * Толщина и радиус пропорциональны размеру слоя (база 200, как в SVG-ассетах).
-     */
+    /* Дуга от 12 часов по часовой стрелке на угол стрелки. */
     private static void drawArrowTailArc(Graphics2D g, int x, int y, int size,
             double angleDeg, Color color) {
         if (angleDeg <= 0) {
@@ -349,15 +317,12 @@ public class SpeedometerIndicator extends Indicator {
         }
     }
 
-    /* Утилита: копия Color с новой прозрачностью (0..255). */
+    /* Копия цвета с другой прозрачностью (0..255). */
     private static Color withAlpha(Color c, int alpha) {
         return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, alpha)));
     }
 
-    /*
-     * Шаблон числовой подписи: только переменная "curr".
-     * Default = "%.0f" (целое), скин float = "%.1f" (с одним знаком).
-     */
+    /* Шаблон числа: одна переменная curr, формат %.0f. */
     static class SpeedometerTextTemplateProperty extends TextTemplateProperty {
 
         private static final String KEY_PROPERTY = KEY + "." + NAME;
@@ -377,15 +342,17 @@ public class SpeedometerIndicator extends Indicator {
             };
         }
 
+        /* Вариант с одним знаком (%.1f) объявлен, но ни один скин его не использует. */
         public IndicatorSkinTransfer skinFloat() {
             return skin(localized(KEY_PROPERTY_TEMPLATE + ".float"),
                     new Var[] { new Var("curr", "%.1f", localized(KEY_PROPERTY_VAR_CURR)) });
         }
     }
 
-    /* Контекст с снимками всех свойств + готовыми SVG-context для рендера. */
+    /* Контекст кадра: снимки свойств и готовые SVG для рисования. */
     public class SpeedometerContext extends IndicatorContext {
 
+        public final DistanceSensorProperty.SensorContext distance;
         public final SpeedScale speedScale;
         public final FontColorProperty.FontColorContext text;
         public final ColorProperty.ColorContext arrowFill;
@@ -396,18 +363,19 @@ public class SpeedometerIndicator extends Indicator {
         public final SvgProperty.SvgContext scaleSvg;
         public final SvgProperty.SvgContext arrowSvg;
 
-        public SpeedometerContext(Player player, Canvas canvas) {
-            super(player, canvas);
-            speedScale = mSpeedScale.get();
-            text = mText.createContext();
-            arrowFill = mArrowFillColor.createContext();
-            template = getTemplate().createContext();
+        public SpeedometerContext(FrameContext frame) {
+            super(frame);
+            distance = mDistance.createContext(frame);
+            speedScale = mSpeedScale.get(frame);
+            text = mText.createContext(frame);
+            arrowFill = mArrowFillColor.createContext(frame);
+            template = getTemplate().createContext(frame);
 
-            bgSvg = mBgSvg.createContext();
-            delimiterSvg = mDelimiterSvg.createContext();
-            /* Числовая шкала зависит от выбранного диапазона — берём подходящий SVG. */
-            scaleSvg = scaleSvgFor(speedScale).createContext();
-            arrowSvg = mArrowSvg.createContext();
+            bgSvg = mBgSvg.createContext(frame);
+            delimiterSvg = mDelimiterSvg.createContext(frame);
+            /* Цифры шкалы выбираются по текущему SpeedScale. */
+            scaleSvg = scaleSvgFor(speedScale).createContext(frame);
+            arrowSvg = mArrowSvg.createContext(frame);
         }
 
         private SvgProperty scaleSvgFor(SpeedScale scale) {
@@ -416,41 +384,61 @@ public class SpeedometerIndicator extends Indicator {
     }
 
     @Override
-    public IndicatorContext createContext(IndicatorContext.Player player, IndicatorContext.Canvas canvas) {
-        return new SpeedometerContext(player, canvas);
+    /* Фабрика контекста кадра. */
+    public IndicatorContext createContext(FrameContext frame) {
+        return new SpeedometerContext(frame);
     }
 }
 ```
 
 ## Назначение
 
-`SpeedometerIndicator` — классический круговой спидометр со стрелкой и числовым значением в центре. Скорость берётся из distance-сенсора (поле `speed`, переводится из мм/час в км/ч). Шкала выбирается из четырёх готовых: 40 / 80 / 160 / 320 km/h. Графика собирается из SVG-частей с настраиваемыми цветами; есть два встроенных скина — `night` (тёмный) и `racing` (жёлто-красный гоночный).
+`SpeedometerIndicator` рисует круговой спидометр: циферблат со шкалой, стрелку, дугу-«хвост» от нуля до стрелки и число скорости в центре. Скорость берётся из сенсора дистанции. Максимум шкалы выбирается из четырёх вариантов: 40, 80, 160 или 320 км/ч. Есть два скина: `night` («Ночь») и `racing` («Гонка»).
 
-Это эталон «SVG-driven» индикатора Velitask: бо́льшая часть визуала — внешние SVG-ассеты с динамическими bind-привязками, а Java-код отвечает за порядок отрисовки, расчёт угла стрелки и наложение текста.
+Это пример индикатора, графика которого собрана из SVG-файлов: цвета пользователя подставляются в SVG через `bind(...)`, а Java-код отвечает за порядок рисования, угол стрелки и число в центре. SVG-файлы описаны на странице [Resources](RU-Resources).
 
 ## Как работает
 
-**Данные.** Через [`DistanceSensorProperty`][javadoc-DistanceSensorProperty] берётся [`DistanceSensorAtom`][javadoc-DistanceSensorAtom] на текущий момент (UTC → raw-time через `convertToRawTime`, в preview-режиме редактора дополнительно `clampToSensorRange` прижимает время к диапазону сенсора). Поле `atom.speed` хранится в «мм/час» — делим на `1000.0` чтобы получить km/h. Угол стрелки = `min(speed, scale) / scale × 360°`; выше шкалы стрелка зафиксирована на максимуме.
+**Данные.** `DistanceSensorProperty` (JSON-ключ `Distance`) даёт в контексте кадра объект `ctx.distance`. В `render` вызывается `ctx.distance.queryAtom()` — атом `DistanceSensorAtom` на время текущего кадра. Поле `atom.speed` делится на `1000.0` и считается скоростью в км/ч. Если атома нет, скорость равна нулю, но циферблат всё равно рисуется. Угол стрелки равен `min(speedKmh, scale) * 360 / scale`: полный оборот соответствует максимуму шкалы.
 
-**Настройки.** Девять свойств: источник скорости, выбор шкалы (anonymous [`EnumArrayProperty`][javadoc-EnumArrayProperty] с четырьмя дефолтными значениями), [`FontColorProperty`][javadoc-FontColorProperty] для числа в центре, четыре [`ColorProperty`][javadoc-ColorProperty] (фон, шкала, заливка стрелки, обводка стрелки), [`DoubleProperty`][javadoc-DoubleProperty] толщины обводки, [`TextTemplateProperty`][javadoc-TextTemplateProperty] для числовой подписи. Формат сохранения этих настроек описан в [SpeedometerIndicator JSON](RU-SpeedometerIndicator-JSON). Графика — пять [`SvgProperty`][javadoc-SvgProperty] (`background`, `delimiter`, четыре варианта `scale`, `arrow`); цвета биндятся через `.bind(selector, attr, property)` — runtime подставляет текущее значение property в атрибут SVG-узла при рендере.
+**Настройки.** В `defineProperties()` девять свойств в порядке `Distance`, `speedScale`, `font`, `textTemplate`, `bgColor`, `scaleColor`, `arrowFillColor`, `arrowStrokeColor`, `arrowStrokeWidth`.
 
-**Рисование.** Слои строго в порядке: background → tail-arc → delimiter → scale numbers → arrow → text. Tail-arc — `Arc2D.Float` от 12 часов на угол `angleDeg`, толщина пропорциональна размеру слоя. Стрелка `arrow.svg` рендерится с rotation = `angleDeg`. Числовое значение центрируется через `FontMetrics`.
+- `speedScale` — анонимный `EnumArrayProperty<SpeedScale>`; начальное значение `SCALE_160` (индекс 2), подписи вариантов — числа `40`, `80`, `160`, `320`.
+- `font` — `FontColorProperty` с настройками по умолчанию (Dialog, обычный, размер 48, белый цвет); цвет шрифта — вложенный `ColorProperty`.
+- `textTemplate` — вложенный `SpeedometerTextTemplateProperty` (`TextTemplateProperty`) с одной переменной `curr`, формат `%.0f`, шаблон `{curr}`.
+- `bgColor`, `scaleColor`, `arrowFillColor`, `arrowStrokeColor` — четыре `ColorProperty`. Начальные значения: фон `204, 204, 204` с альфа-каналом `51`, шкала белая, заливка стрелки `204, 88, 84`, обводка белая.
+- `arrowStrokeWidth` — анонимный `DoubleProperty` с начальным значением `2.5`.
+
+`SvgProperty` (`mBgSvg`, `mDelimiterSvg`, четыре `mScaleSvgs`, `mArrowSvg`) не входят в `defineProperties()` и в JSON не сохраняются. Привязки `bind(селектор, атрибут, свойство)`: фон — `.ring` (`fill`), деления — `.tick-major` и `.tick-minor` (`stroke`), числа шкалы — `.number` (`fill`), стрелка — `.arrow-body` (`fill`, `stroke` и `stroke-width`) и `.arrow-hub` (`fill` цветом обводки).
+
+В `configureDisplay()` шкала, четыре цвета и толщина обводки вынесены в группу «Внешний вид»; сенсор, шрифт и шаблон остаются в основной группе. `defineMaket()` задаёт размещение по умолчанию: правый верхний угол, размер 500 × 500, отступы справа и снизу по 50.
+
+**Скины.** `defineSkins()` возвращает два скина, оба меняют цвет шрифта, цвет фона, цвет шкалы, заливку и обводку стрелки; шаблон текста и толщину обводки скины не меняют.
+
+| Скин | Цвет шрифта | Фон | Шкала | Заливка стрелки | Обводка стрелки |
+|---|---|---|---|---|---|
+| `night` («Ночь») | `170, 170, 170` | `17, 17, 17`, альфа `170` | `136, 136, 136` | `85, 43, 42` | `170, 170, 170` |
+| `racing` («Гонка») | `255, 255, 0` | `17, 17, 17`, альфа `204` | `255, 255, 0` | `255, 48, 48` | `255, 255, 0` |
+
+**Контекст кадра.** `createContext(FrameContext frame)` создаёт `SpeedometerContext`. В конструкторе вызывается `super(frame)`, сенсор и свойства создают контекст через `createContext(frame)`, а шкала читается через `mSpeedScale.get(frame)`. Нужный SVG цифр шкалы выбирается по `speedScale.ordinal()`, поэтому порядок `SpeedScale` и порядок `mScaleSvgs` должны совпадать.
+
+**Рисование.** Циферблат — квадрат со стороной `min(width, height)`, по центру слоя. Порядок:
+
+1. фон (`bgSvg`);
+2. дуга-хвост: `drawArrowTailArc` рисует `Arc2D` от 12 часов по часовой стрелке на угол стрелки цветом заливки стрелки с альфа-каналом `112`; толщина дуги и радиус пропорциональны размеру циферблата;
+3. деления (`delimiterSvg`);
+4. числа шкалы (`scaleSvg`);
+5. стрелка (`arrowSvg`), повёрнутая на угол;
+6. число: текст из шаблона `makeText(speedKmh)`, шрифт с учётом `ctx.scale`, центрирование по `FontMetrics`.
 
 ## Особенности и ограничения
 
-- **Скорость > выбранной шкалы** — стрелка стоит на максимуме (360°), число в центре остаётся реальным. Это намеренно: пользователь видит «зашкалило, реальное значение N».
-- **Без атома (`null`)** спидометр всё равно рисует пустой циферблат (стрелка на нуле, число «0»). Не пропускает рендер, в отличие от текстовых индикаторов.
-- **`atom.speed` в формате «мм/час»** — нужен `/ 1000.0` для km/h. Это специфика sensor-формата, не SDK.
-- **`mArrowStrokeWidth`** влияет на толщину обводки стрелки в SVG, но **не на толщину дуги-хвоста** (она вычисляется из размера слоя).
-- **`mScaleSvgs[]` не реактивный** — добавление новой шкалы требует и нового SVG, и нового элемента enum, и нового элемента в массиве.
-- **Скин `racing` использует яркий жёлтый текст** на тёмном фоне — может быть менее читаемо чем `night`. Если нужна читаемость → `night`.
-
-[javadoc-DistanceSensorProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/DistanceSensorProperty.html
-[javadoc-DistanceSensorAtom]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/data/DistanceSensorAtom.html
-[javadoc-EnumArrayProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/EnumArrayProperty.html
-[javadoc-FontColorProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/FontColorProperty.html
-[javadoc-ColorProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/ColorProperty.html
-[javadoc-DoubleProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/DoubleProperty.html
-[javadoc-TextTemplateProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/TextTemplateProperty.html
-[javadoc-SvgProperty]: https://javadoc.jitpack.io/com/github/velitask/velitask-sdk/1.0.70-beta/javadoc/com/velitask/sdk/properties/SvgProperty.html
-
+- Скорость выше максимума шкалы ограничивает только угол: стрелка стоит на максимуме, а число в центре остаётся реальным.
+- Без атома индикатор показывает ноль (число по шаблону для `0`), а не пропускает рисование.
+- Число в центре всегда в км/ч: выбора единиц измерения у индикатора нет.
+- Метод `skinFloat()` в `SpeedometerTextTemplateProperty` объявлен (формат `%.1f`), но ни один скин его не подключает, поэтому пользователю он недоступен.
+- Толщина обводки `arrowStrokeWidth` влияет на обводку стрелки в SVG, но не на дугу-хвост: её толщина считается от размера циферблата.
+- Дуга-хвост красится цветом заливки стрелки с фиксированной прозрачностью, отдельной настройки цвета хвоста нет. Файл `arrow_tail.svg` лежит в ресурсах, но кодом не используется.
+- Свойства `SvgProperty` не сохраняются: внешний вид циферблата меняется только цветами, шкалой и толщиной обводки.
+- Добавление новой шкалы требует трёх согласованных правок: элемента `SpeedScale`, нового SVG с цифрами и элемента массива `mScaleSvgs` на той же позиции.
+- Переименование свойств (`speedScale`, `bgColor` и др.) ломает загрузку сохранённых проектов: загрузка идёт по именам.
